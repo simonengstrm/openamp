@@ -1,0 +1,13 @@
+# An echo that gets darker with every repeat.
+
+time     = knob(50, 1000, default=350, unit="ms")
+feedback = knob(0, 0.95, default=0.5)
+darkness = knob(500, 8000, default=2000, unit="Hz", log=True)
+mix      = knob(0, 1, default=0.35)
+
+line = delay_line(max_ms=1000)
+
+def process(x):
+    echo = lowpass(line.read(time), darkness)
+    line.write(x + echo * feedback)
+    return x * (1 - mix) + echo * mix

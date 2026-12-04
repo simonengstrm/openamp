@@ -1,0 +1,12 @@
+# Harsher than the built-in Drive: it clips hard, and differently up and down.
+
+gain  = knob(0, 60, default=40, unit="dB")
+bias  = knob(0, 0.8, default=0.3)
+tone  = knob(500, 8000, default=2500, unit="Hz", log=True)
+level = knob(-40, 0, default=-18, unit="dB")
+
+def process(x):
+    y = x * from_db(gain)
+    y = clip(y, -1 + bias, 1)         # a lopsided clip adds even harmonics
+    y = highpass(y, 30)               # and an offset, which this takes out again
+    return lowpass(y, tone) * from_db(level)

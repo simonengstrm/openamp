@@ -1,0 +1,19 @@
+# A wah pedal that moves by itself: the harder you pick, the higher it opens.
+# The sound of it is a filter whose cutoff moves.
+
+sensitivity = knob(0, 40, default=20, unit="dB")
+lowest      = knob(150, 800, default=350, unit="Hz", log=True)
+highest     = knob(800, 5000, default=2200, unit="Hz", log=True)
+resonance   = knob(1, 12, default=5)
+
+level = 0    # how loud you are playing; keeps its value from sample to sample
+
+def follow(x):
+    # Up at once, down slowly: to a third in a tenth of a second.
+    level = max(abs(x), level * exp(-1 / (0.1 * sample_rate)))
+    return min(level * from_db(sensitivity), 1)
+
+def process(x):
+    position = lowpass(follow(x), 15)
+    cutoff = lowest * (highest / lowest) ** position
+    return lowpass(x, cutoff, resonance=resonance) * 0.5

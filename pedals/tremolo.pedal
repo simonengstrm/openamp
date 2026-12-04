@@ -1,0 +1,8 @@
+# The volume goes up and down. The simplest pedal worth playing: start here.
+
+speed = knob(0.5, 15, default=5, unit="Hz")
+depth = knob(0, 1, default=0.6)
+
+def process(x):
+    wave = 0.5 + 0.5 * sine(speed)    # swings between 0 and 1
+    return x * (1 - depth * wave) 
