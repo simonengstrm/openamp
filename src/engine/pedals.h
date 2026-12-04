@@ -2,7 +2,9 @@
 #include <memory>
 #include <vector>
 
+#include "oversampler.h"
 #include "pedal.h"
+#include "soft_clip.h"
 
 namespace amp {
 
@@ -34,6 +36,8 @@ class Drive : public Pedal {
   float tick(float x) noexcept override;
 
  private:
+  Oversampler oversampler_;
+  SoftClip clip_;
   float lowpass_ = 0.0f;
 };
 

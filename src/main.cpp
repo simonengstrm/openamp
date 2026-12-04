@@ -10,6 +10,7 @@
 #include <print>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -17,6 +18,7 @@
 #include "board/pedal_library.h"
 #include "board/preset_folder.h"
 #include "board/session.h"
+#include "cabinet/cabinet_folder.h"
 #include "engine/engine.h"
 #include "engine/latency_probe.h"
 #include "gui/pedalboard_window.h"
@@ -40,6 +42,7 @@ constexpr std::string_view usage = R"(Usage: amp_playground [options]
   --buffer <frames>   buffer size (default: 64)
   --rate <hz>         sample rate (default: the device's own)
   --pedals <folder>   where your .pedal files are (default: pedals)
+  --cabinets <folder> where your cabinets are, as WAV files (default: cabinets)
   --presets <folder>  where presets are saved (default: presets)
   --exclusive         take sole control of the device (WASAPI only); other
                       programs go silent meanwhile
@@ -50,6 +53,7 @@ Names are matched anywhere in the device name, ignoring case.
 struct Options {
   amp::StreamConfig stream;
   std::filesystem::path pedals = "pedals";
+  std::filesystem::path cabinets = "cabinets";
   std::filesystem::path presets = "presets";
   bool list = false;
   bool measure = false;
@@ -82,7 +86,7 @@ std::expected<Options, std::string> parseOptions(int argc, char* argv[]) {
       // Everything else takes a value.
       const bool known = arg == "--device" || arg == "--in" || arg == "--out" || arg == "--api" ||
                          arg == "--channel" || arg == "--buffer" || arg == "--rate" ||
-                         arg == "--pedals" || arg == "--presets";
+                         arg == "--pedals" || arg == "--cabinets" || arg == "--presets";
       if (!known) return std::unexpected(std::format("unknown option {}", arg));
       if (i + 1 == args.size()) return std::unexpected(std::format("{} needs a value", arg));
       const std::string_view value = args[++i];
@@ -96,6 +100,8 @@ std::expected<Options, std::string> parseOptions(int argc, char* argv[]) {
         options.stream.outputHint = value;
       } else if (arg == "--pedals") {
         options.pedals = value;
+      } else if (arg == "--cabinets") {
+        options.cabinets = value;
       } else if (arg == "--presets") {
         options.presets = value;
       } else if (arg == "--api") {
@@ -147,19 +153,24 @@ void printStream(const amp::StreamDescription& stream) {
 }
 
 int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
-                  const std::filesystem::path& pedals, const std::filesystem::path& presetFolder) {
+                  const Options& options) {
   amp::Engine engine;
   engine.prepare(stream.sampleRate);
-  amp::script::ScriptFolder scripts(pedals, engine.chain(), stream.sampleRate);
+  amp::script::ScriptFolder scripts(options.pedals, engine.chain(), stream.sampleRate);
   scripts.scan();
   if (!scripts.exists()) {
     std::println("No folder \"{}\" here, so only the built-in pedals are available. Create it, or "
                  "choose another with --pedals.",
-                 pedals.string());
+                 options.pedals.string());
   }
 
-  const amp::PedalLibrary library(scripts);
-  amp::PresetFolder presets(presetFolder);
+  // There from the start, as a place to drop files into.
+  std::error_code ignored;
+  std::filesystem::create_directories(options.cabinets, ignored);
+  amp::CabinetFolder cabinets(options.cabinets);
+
+  const amp::PedalLibrary library(scripts, cabinets);
+  amp::PresetFolder presets(options.presets);
   amp::Session session(engine, library, presets);
   session.restore();
 
@@ -176,7 +187,8 @@ int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
   audio.resetStats();
 
   {
-    amp::PedalboardWindow window(engine, scripts, library, presets, session, audio, stream);
+    amp::PedalboardWindow window(engine, scripts, cabinets, library, presets, session, audio,
+                                 stream);
     while (!window.shouldClose()) window.drawFrame();
   }
 
@@ -271,5 +283,5 @@ int main(int argc, char* argv[]) {
   printStream(*stream);
 
   return options->measure ? runMeasurement(audio, *stream)
-                          : runPedalboard(audio, *stream, options->pedals, options->presets);
+                          : runPedalboard(audio, *stream, *options);
 }

@@ -27,7 +27,7 @@ PresetPanel::PresetPanel(Session& session, PresetFolder& presets)
 
 void PresetPanel::draw(float width, float height) {
   ImGui::BeginChild("presets", {width, height}, ImGuiChildFlags_Borders);
-  ImGui::TextColored(theme::heading, "Presets");
+  theme::heading("PRESETS");
 
   const bool changed = session_.isChanged();
   const float third = (ImGui::GetContentRegionAvail().x - 2 * 6) / 3;
@@ -64,11 +64,7 @@ void PresetPanel::draw(float width, float height) {
   drawList(std::max(40.0f, ImGui::GetContentRegionAvail().y - below));
 
   if (!back.empty() && ImGui::Button((back + "###back").c_str(), {-1, 0})) session_.goBack();
-  if (!message.empty()) {
-    ImGui::PushStyleColor(ImGuiCol_Text, theme::warningText);
-    ImGui::TextWrapped("%s", message.c_str());
-    ImGui::PopStyleColor();
-  }
+  if (!message.empty()) theme::warning(message);
 
   // Out here because a popup has to be opened and drawn by the same window.
   drawDialog();
@@ -88,8 +84,7 @@ void PresetPanel::drawList(float height) {
   const std::string* chosen = nullptr;
   for (const std::string& name : presets_.names()) {
     const bool current = name == session_.name();
-    const std::string label =
-        std::format(" {}{}###{}", name, current && session_.isChanged() ? "  (changed)" : "", name);
+    const std::string label = std::format(" {}###{}", name, name);
     if (ImGui::Selectable(label.c_str(), current)) chosen = &name;
     ImGui::SetItemTooltip("Right-click to rename or delete");
     if (ImGui::BeginPopupContextItem()) {
@@ -145,16 +140,16 @@ bool PresetPanel::drawNameDialog() {
   }
   // An empty line if there is nothing to say, so that the buttons don't jump.
   if (!problem.empty() && !name.empty()) {
-    ImGui::TextColored(theme::warningText, "%s", problem.c_str());
+    theme::warning(problem);
   } else {
     ImGui::TextDisabled("%s", replaces ? "This replaces the one with that name." : "");
   }
 
   ImGui::BeginDisabled(!problem.empty());
-  const bool clicked = ImGui::Button(renaming   ? "Rename###ok"
-                                     : replaces ? "Replace###ok"
-                                                : "Save###ok",
-                                     {110, 0});
+  const bool clicked = theme::mainButton(renaming   ? "Rename###ok"
+                                         : replaces ? "Replace###ok"
+                                                    : "Save###ok",
+                                         theme::accent, {110, 0});
   ImGui::EndDisabled();
   ImGui::SameLine();
   if (ImGui::Button("Cancel", {110, 0})) return true;
@@ -170,7 +165,7 @@ bool PresetPanel::drawNameDialog() {
 bool PresetPanel::drawRemoveDialog() {
   ImGui::TextWrapped("Delete \"%s\" for good?", target_.c_str());
   ImGui::Dummy({0, 4});
-  const bool confirmed = ImGui::Button("Delete", {110, 0});
+  const bool confirmed = theme::mainButton("Delete", theme::bad, {110, 0});
   if (confirmed) session_.remove(target_);
   ImGui::SameLine();
   return ImGui::Button("Cancel", {110, 0}) || confirmed;

@@ -21,6 +21,10 @@ struct KnobSpec {
   double smoothingSeconds = 0.005;
 };
 
+// How far the knob is turned, 0..1, for a value in its range and the other way round.
+float toPosition(const KnobSpec& spec, float value);
+float toValue(const KnobSpec& spec, float position);
+
 // One effect. A subclass describes its knobs and turns one sample into the next;
 // this class takes care of bypassing, of gliding the knobs and of threads.
 //

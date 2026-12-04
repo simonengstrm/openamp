@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <new>
 #include <numbers>
 #include <optional>
@@ -13,6 +14,9 @@
 #include <string_view>
 #include <vector>
 
+#include "cabinet/cabinet_models.h"
+#include "engine/amp.h"
+#include "engine/cabinet.h"
 #include "engine/engine.h"
 #include "engine/latency_probe.h"
 #include "engine/pedals.h"
@@ -74,6 +78,14 @@ void makeLive(amp::Engine& engine) {
   engine.prepare(sampleRate);
   engine.setMuted(false);
   run(engine, std::vector<float>(48000));
+}
+
+// The whole rig: the amp and its cabinet after the pedals.
+void addAmp(amp::Engine& engine) {
+  const amp::CabinetModel& model = amp::cabinetModels().front();
+  engine.chain().insert(engine.chain().size(), std::make_shared<amp::Amp>());
+  engine.chain().insert(engine.chain().size(),
+                        std::make_shared<amp::Cabinet>("cabinet", model.name, model.response));
 }
 
 void startsMuted() {
@@ -139,6 +151,7 @@ void blockSizeDoesNotMatter() {
   std::vector<std::vector<float>> outputs;
   for (const std::size_t blockSize : {1, 64, 441, 9600}) {
     amp::Engine engine;
+    addAmp(engine);
     engine.prepare(sampleRate);
     engine.setMuted(false);
     engine.setGainDb(12.0f);
@@ -151,6 +164,7 @@ void blockSizeDoesNotMatter() {
 void processingNeverTouchesTheHeap() {
   amp::Engine engine;
   amp::LatencyProbe probe(sampleRate);
+  addAmp(engine);
   engine.prepare(sampleRate);
   engine.setMuted(false);
   for (std::size_t i = 0; i < engine.chain().size(); i++) engine.chain().at(i).setEnabled(true);
@@ -192,7 +206,9 @@ float levelDb(const std::vector<float>& samples, std::size_t from) {
 }
 
 void knobsKeepTheirUnits() {
-  for (const auto& pedal : amp::makePedals()) {
+  auto pedals = amp::makePedals();
+  pedals.push_back(std::make_shared<amp::Amp>());
+  for (const auto& pedal : pedals) {
     for (std::size_t i = 0; i < pedal->knobs().size(); i++) {
       const amp::KnobSpec& spec = pedal->knobs()[i];
       const float tolerance = 1e-4f * (spec.max - spec.min);
@@ -333,6 +349,7 @@ void movingDoesNotClick() {
 
 void survivesAbuse() {
   amp::Engine engine;
+  addAmp(engine);
   makeLive(engine);
   std::minstd_rand random(7);
   std::uniform_real_distribution<float> unit(0.0f, 1.0f);
@@ -345,7 +362,7 @@ void survivesAbuse() {
     const amp::KnobSpec& spec = pedal.knobs()[knob];
     pedal.setKnob(knob, spec.min + unit(random) * (spec.max - spec.min));
     pedal.setEnabled(unit(random) < 0.8f);
-    if (i % 50 == 0) engine.chain().move(random() % 4, random() % 4);
+    if (i % 50 == 0) engine.chain().move(random() % 6, random() % 6);
 
     for (float& x : block) x = 2.0f * unit(random) - 1.0f;
     if (i % 100 == 0) block[5] = std::numeric_limits<float>::infinity();
@@ -363,6 +380,7 @@ void survivesAbuse() {
 
 void isFastEnough() {
   amp::Engine engine;
+  addAmp(engine);
   for (std::size_t i = 0; i < engine.chain().size(); i++) engine.chain().at(i).setEnabled(true);
   makeLive(engine);
   const auto input = sine(110.0, 0.5f, 480000);

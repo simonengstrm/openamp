@@ -47,7 +47,8 @@ struct App {
 
   amp::Engine engine;
   amp::script::ScriptFolder scripts;
-  amp::PedalLibrary library{scripts};
+  amp::CabinetFolder cabinets{"no such folder"};
+  amp::PedalLibrary library{scripts, cabinets};
   PresetFolder presets;
   amp::Session session{engine, library, presets};
 };
@@ -60,16 +61,21 @@ std::filesystem::path emptyFolder(const char* name) {
 
 void libraryMakesEveryPedal(const std::filesystem::path& pedals) {
   App app(pedals, emptyFolder("library"));
-  CHECK(app.library.builtIn().size() == 4);
+  CHECK(app.library.builtIn().size() == 5);
   CHECK(app.library.scripts().size() >= 4);
   auto entries = app.library.builtIn();
   entries.append_range(app.library.scripts());
+  CHECK(app.library.cabinets().size() == 3);
+  entries.append_range(app.library.cabinets());
   for (const auto& entry : entries) {
     const auto pedal = app.library.create(entry.type);
     CHECK(pedal && pedal->type() == entry.type && pedal->name() == entry.name);
   }
   CHECK(!app.library.create("builtin:Nope") && !app.library.create("script:nope"));
-  CHECK(!app.library.create(""));
+  CHECK(!app.library.create("") && !app.library.create("cabinet:nope"));
+  CHECK(!app.library.create("ir:nope"));
+  CHECK(amp::PedalLibrary::isCabinet("cabinet:4x12 closed"));
+  CHECK(!amp::PedalLibrary::isCabinet("script:echo"));
 }
 
 void textComesBackTheSame(const std::filesystem::path& pedals) {
@@ -77,6 +83,8 @@ void textComesBackTheSame(const std::filesystem::path& pedals) {
   amp::PedalChain& chain = app.engine.chain();
   chain.insert(0, app.library.create("script:echo"));
   chain.insert(0, app.library.create("script:echo"));
+  chain.insert(6, app.library.create("builtin:Amp"));
+  chain.insert(7, app.library.create("cabinet:4x12 closed"));  // has "low cut"
   chain.at(0).setEnabled(true);
   app.engine.setGainDb(-3.7f);
   // Every knob at many positions: what is saved must load as exactly what it says.
@@ -97,7 +105,7 @@ void textComesBackTheSame(const std::filesystem::path& pedals) {
     CHECK(amp::apply(*preset, app.engine, app.library).empty());
     CHECK(app.board() == text);
   }
-  CHECK(chain.size() == 6 && chain.at(0).isEnabled() && !chain.at(1).isEnabled());
+  CHECK(chain.size() == 8 && chain.at(0).isEnabled() && !chain.at(1).isEnabled());
 }
 
 void readsTextCarefully() {
@@ -114,7 +122,7 @@ void readsTextCarefully() {
   CHECK(Preset::fromText("volume 900")->volumeDb <= 40.0f);
   for (const std::string_view bad :
        {"volume", "volume loud", "volume nan", "volume inf", "gain 3", "pedal builtin:Gate",
-        "pedal on builtin:Gate\n gain 1e99", "pedal on builtin:Gate\n gain 3 4", "\x01\x02 \xff"}) {
+        "pedal on builtin:Gate\n gain 1e99", "pedal on builtin:Gate\n gain 3 x", "\x01\x02 \xff"}) {
     CHECK(!Preset::fromText(bad));
   }
   std::string many;

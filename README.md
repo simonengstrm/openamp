@@ -17,7 +17,8 @@ included. Drag it onto the board and play. Change the file and save again, and y
 hear the difference while playing. See
 [Writing pedals](docs/writing-pedals.md) for the whole language.
 
-Gate, drive, filter and delay are built in.
+Gate, drive, filter, delay, a tube amp and speaker cabinets are built in. Cabinets
+can also be loaded from WAV files (impulse responses).
 
 ## Building
 
@@ -55,11 +56,15 @@ number hold the highest recent peak. After that, use the volume slider.
 ### The board
 
 Drag pedals from the library at the bottom left onto the board, as many of each as
-you like, or double-click one to add it at the end. The signal runs from left to
-right. Drag a pedal by any part that isn't a knob to move it, and drop it on the
-library or click its x to take it off.
+you like, or double-click one to add it at the end. The board has as many rows as the
+pedals need, and the cables show the way of the signal: left to right, then on to the
+next row. Drag a pedal by any part that isn't a knob to move it, also to another row,
+and drop it on the library or click its x to take it off. The footswitch turns it on
+and off.
 
-Right-click resets a knob, Ctrl+click lets you type a value.
+Choose between **knobs** and **sliders** at the top right; the app remembers it. Drag a
+knob up or down. Hold Shift to turn it more finely, double-click to type a value,
+and right-click to reset it. All of that works for sliders as well.
 
 | pedal | what it does | setting it |
 | --- | --- | --- |
@@ -67,9 +72,32 @@ Right-click resets a knob, Ctrl+click lets you type a value.
 | Drive | distortion | `gain` is how much, `level` evens out the loudness, `tone` removes fizz |
 | Filter | resonant low-pass | |
 | Delay | echo | turning `time` bends the pitch, like a tape echo |
+| Amp | a tube amp, from clean to high gain | see below |
+| Cabinet | the speaker and the microphone in front of it | see below |
 
 Your own pedals come from the folder `pedals` where you start the app, or the one
 given with `--pedals`.
+
+### Amp and cabinet
+
+An electric guitar sounds the way it does because of the speaker, which lets
+through hardly anything above 5 kHz. Distortion without one is fizzy and thin. So
+put a **cabinet** after the **amp**, or after the Drive or a fuzz of your own. The
+presets that start with "Amp" are a place to begin.
+
+On the amp, `gain` is how much the preamp distorts. `bass`, `mid` and `treble`
+behave like the ones of a British amp: they influence each other, and none of them
+is neutral in the middle. `master` pushes the power amp, which adds a softer
+distortion and some sag. `level` is nothing but volume. Put a gate in front at high
+gain, because the amp turns up the hum as well.
+
+Three cabinets come with the app. They follow the typical curve of their kind, but
+aren't measurements of real ones. For those, put **impulse responses** into the
+folder `cabinets`, or the one given with `--cabinets`. They are short WAV files, sold
+and given away by many makers, and subfolders are fine. Step through them with the
+arrows on the cabinet while you play. All are made equally loud, so that you compare
+the sound and not the volume. Only the first 4096 samples count, which is 85 ms at
+48 kHz.
 
 ### Presets
 
@@ -135,9 +163,12 @@ polling, with large host buffers. On a wireless headset it also fails to open.
   `script_folder.cpp` watches the files.
 - `src/board/` is the pedal library and presets: what can be on the board, and
   saving and restoring what is.
-- `src/gui/` is the window.
+- `src/cabinet/` makes the built-in cabinets and reads others from WAV files.
+- `src/gui/` is the window. `board_view.cpp` arranges the pedals in rows,
+  `pedal_card.cpp` draws one, `widgets.cpp` has the knobs and switches, and
+  `theme.cpp` the colors and fonts.
 - `src/main.cpp` reads the options and connects the rest.
-- `tests/` runs the engine, the language and presets offline, examples included.
+- `tests/` runs the engine, the amp, the language and presets offline, examples included.
 
 Code on the audio thread must not allocate, lock or do I/O. At 64 frames and
 48 kHz it has 1.3 ms per buffer, and being late once is an audible click.
@@ -150,9 +181,12 @@ Code on the audio thread must not allocate, lock or do I/O. At 64 frames and
    *Built.*
 3. **The effect language**, reloaded whenever a file is saved. *Built.*
 4. **Pedal library, drag and drop, presets**. *Built.*
-5. **Seeing the sound**: spectrum and waveform before and after each pedal.
+5. **Amp and cabinet**: a tube amp, cabinets with impulse responses, and oversampled
+   distortion. *Built.*
+6. **A window that looks the part**: pedals with knobs, in rows. *Built.*
+7. **Seeing the sound**: spectrum and waveform before and after each pedal.
    Also running a script over a WAV file, to work on it without an instrument.
-6. **Amp realism**: cabinet simulation, oversampled distortion, and native code
+8. **Faster and better scripts**: oversampling for them too, and native code
    generation if the bytecode gets too slow.
 
 ## Why not real Python

@@ -2,3 +2,6 @@ build/
 .cache/
 recordings/
 presets/.session*
+presets/.settings*
+# Impulse responses mostly may not be passed on.
+cabinets/

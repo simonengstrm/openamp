@@ -67,10 +67,15 @@ float Gate::tick(float x) noexcept {
 // ---------------------------------------------------------------------------
 Drive::Drive() : Pedal("builtin:Drive", "Drive", driveKnobs) {}
 
-void Drive::reset() noexcept { lowpass_ = 0.0f; }
+void Drive::reset() noexcept {
+  oversampler_.reset();
+  clip_.reset();
+  lowpass_ = 0.0f;
+}
 
 float Drive::tick(float x) noexcept {
-  const float clipped = std::tanh(x * dbToGain(value(gain)));
+  const float clipped = oversampler_.process(
+      x * dbToGain(value(gain)), [this](float y) { return clip_.process(y); });
   const double timeConstant = 1.0 / (2.0 * std::numbers::pi * value(tone));
   lowpass_ += (clipped - lowpass_) * onePole(timeConstant, sampleRate());
   return lowpass_ * dbToGain(value(level));

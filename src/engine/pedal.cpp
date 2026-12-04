@@ -6,8 +6,6 @@
 
 namespace amp {
 
-namespace {
-
 float toPosition(const KnobSpec& spec, float value) {
   value = std::clamp(value, spec.min, spec.max);
   return spec.logarithmic ? std::log(value / spec.min) / std::log(spec.max / spec.min)
@@ -18,8 +16,6 @@ float toValue(const KnobSpec& spec, float position) {
   return spec.logarithmic ? spec.min * std::pow(spec.max / spec.min, position)
                           : spec.min + (spec.max - spec.min) * position;
 }
-
-}  // namespace
 
 Pedal::Pedal(std::string type, std::string name, std::vector<KnobSpec> specs)
     : type_(std::move(type)),

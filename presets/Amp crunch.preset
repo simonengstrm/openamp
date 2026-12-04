@@ -1,0 +1,19 @@
+volume 0
+
+pedal on builtin:Gate
+  threshold -58
+  release 150
+
+pedal on builtin:Amp
+  gain 4
+  bass 4
+  mid 6
+  treble 5.5
+  presence 4
+  master 5
+  level -16
+
+pedal on cabinet:1x12 combo
+  low cut 20
+  high cut 20000
+  level 0

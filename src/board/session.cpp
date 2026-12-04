@@ -15,7 +15,7 @@ void Session::put(const Preset& preset) {
   message_.clear();
   for (const std::string& missing : apply(preset, engine_, library_)) {
     message_ += std::format(
-        "{}{}", message_.empty() ? "Left out, because it isn't in the library: " : ", ", missing);
+        "{}{}", message_.empty() ? "Left out, because it's missing or broken: " : ", ", missing);
   }
 }
 

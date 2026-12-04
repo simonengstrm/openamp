@@ -1,0 +1,24 @@
+volume 0
+
+pedal on builtin:Gate
+  threshold -65
+  release 200
+
+pedal on builtin:Amp
+  gain 1.5
+  bass 4
+  mid 5
+  treble 6
+  presence 4
+  master 3
+  level -9
+
+pedal on cabinet:2x12 open
+  low cut 20
+  high cut 20000
+  level 0
+
+pedal on builtin:Delay
+  time 320
+  feedback 0.25
+  mix 0.12

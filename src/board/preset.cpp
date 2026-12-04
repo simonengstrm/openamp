@@ -66,11 +66,14 @@ std::expected<Preset, std::string> Preset::fromText(std::string_view text) {
       preset.pedals.push_back({std::string(trimmed(rest.substr(on ? 3 : 4))), on});
       continue;
     }
-    const auto value = number(rest);
+    // A setting: the number comes last, because names may have spaces in them.
+    const std::size_t lastSpace = line.rfind(' ');
+    const std::string_view name = trimmed(line.substr(0, lastSpace));
+    const auto value = number(line.substr(lastSpace + 1));
     if (!value) return broken();
     if (!preset.pedals.empty()) {
-      preset.pedals.back().knobs.emplace_back(word, *value);
-    } else if (word == "volume") {
+      preset.pedals.back().knobs.emplace_back(name, *value);
+    } else if (name == "volume") {
       preset.volumeDb = std::clamp(*value, minVolumeDb, maxVolumeDb);
     } else {
       return broken();
