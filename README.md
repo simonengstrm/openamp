@@ -17,7 +17,7 @@ included. Drag it onto the board and play. Change the file and save again, and y
 hear the difference while playing. See
 [Writing pedals](docs/writing-pedals.md) for the whole language.
 
-Gate, drive, filter, delay, a tube amp and speaker cabinets are built in. Cabinets
+Gate, drive, filter, delay, a tube amp, speaker cabinets and a looper are built in. Cabinets
 can also be loaded from WAV files (impulse responses).
 
 ## Building
@@ -74,6 +74,7 @@ and right-click to reset it. All of that works for sliders as well.
 | Delay | echo | turning `time` bends the pitch, like a tape echo |
 | Amp | a tube amp, from clean to high gain | see below |
 | Cabinet | the speaker and the microphone in front of it | see below |
+| Looper | records what you play and repeats it, on four tracks | see below |
 
 Your own pedals come from the folder `pedals` where you start the app, or the one
 given with `--pedals`.
@@ -113,6 +114,29 @@ and given away by many makers, and subfolders are fine. Step through them with t
 arrows on the cabinet while you play. All are made equally loud, so that you compare
 the sound and not the volume. Only the first 4096 samples count, which is 85 ms at
 48 kHz.
+
+### Looper
+
+Put it at the end of the board to record the sound as you hear it. The keys **1** to
+**4** are the buttons of the four tracks, so that you can stay at the guitar:
+
+1. Press 1 and play. Press 1 again where the loop should start over. That sets its
+   length, up to a minute.
+2. Press 2 and play along. You can start anywhere; it stops by itself after one round,
+   or earlier if you press 2 again. The same goes for 3 and 4.
+3. Press the key of a track that is playing to record on top of it, and once more to
+   stop. This can't be undone, so use a free track for anything you aren't sure about.
+
+**0** or the footswitch stops the loops, and starts them from the beginning. Each track
+has a level, a mute button and a cross that clears it. "Clear all" also makes room for a
+loop of another length.
+
+The loops go on playing when you load another preset, so you can record a rhythm with
+one sound and play lead over it with another. They are gone when you close the app, take
+the looper off the board or clear the board.
+
+You hear a loop a little late, and what you play over it arrives late as well. The
+looper makes up for both, going by the latency that the driver reports.
 
 ### Presets
 
@@ -185,8 +209,8 @@ polling, with large host buffers. On a wireless headset it also fails to open.
   `pedal_card.cpp` draws one, `widgets.cpp` has the knobs and switches, and
   `theme.cpp` the colors and fonts.
 - `src/main.cpp` reads the options and connects the rest.
-- `tests/` runs the engine, the amp, the language, presets and the tuner offline,
-  examples included.
+- `tests/` runs the engine, the amp, the language, presets, the looper and the
+  tuner offline, examples included.
 
 Code on the audio thread must not allocate, lock or do I/O. At 64 frames and
 48 kHz it has 1.3 ms per buffer, and being late once is an audible click.

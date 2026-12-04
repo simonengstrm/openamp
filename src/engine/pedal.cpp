@@ -48,6 +48,7 @@ void Pedal::prepare(double sampleRate) {
 }
 
 void Pedal::process(float* samples, std::size_t frames) noexcept {
+  beginBlock();
   const float mixTarget = isEnabled() ? 1.0f : 0.0f;
 
   for (std::size_t n = 0; n < frames; n++) {

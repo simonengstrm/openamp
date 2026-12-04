@@ -61,7 +61,7 @@ std::filesystem::path emptyFolder(const char* name) {
 
 void libraryMakesEveryPedal(const std::filesystem::path& pedals) {
   App app(pedals, emptyFolder("library"));
-  CHECK(app.library.builtIn().size() == 5);
+  CHECK(app.library.builtIn().size() == 6);
   CHECK(app.library.scripts().size() >= 4);
   auto entries = app.library.builtIn();
   entries.append_range(app.library.scripts());

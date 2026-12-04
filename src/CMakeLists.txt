@@ -25,6 +25,8 @@ add_library(amp_engine STATIC
     engine/latency_probe.cpp
     engine/latency_probe.h
     engine/limiter.h
+    engine/looper.cpp
+    engine/looper.h
     engine/oversampler.h
     engine/pedal.cpp
     engine/pedal.h
@@ -65,6 +67,8 @@ add_executable(amp_playground
     gui/level_bar.h
     gui/library_panel.cpp
     gui/library_panel.h
+    gui/looper_controls.cpp
+    gui/looper_controls.h
     gui/pedal_card.cpp
     gui/pedal_card.h
     gui/pedalboard_window.cpp

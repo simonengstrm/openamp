@@ -1,5 +1,6 @@
 #include "pedal_chain.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -52,7 +53,9 @@ void PedalChain::remove(std::size_t slot) {
 
 void PedalChain::set(std::vector<PedalPtr> pedals) {
   if (sampleRate_ > 0.0) {
-    for (const PedalPtr& pedal : pedals) pedal->prepare(sampleRate_);
+    for (const PedalPtr& pedal : pedals) {
+      if (!std::ranges::contains(pedals_, pedal)) pedal->prepare(sampleRate_);
+    }
   }
   pedals_ = std::move(pedals);
   publish();

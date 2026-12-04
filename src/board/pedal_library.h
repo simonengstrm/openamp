@@ -17,7 +17,9 @@ class PedalLibrary {
     std::string name;
   };
 
-  PedalLibrary(const script::ScriptFolder& scripts, CabinetFolder& cabinets);
+  // The round trip is for the looper, see there.
+  PedalLibrary(const script::ScriptFolder& scripts, CabinetFolder& cabinets,
+               double roundTripSeconds = 0.0);
 
   const std::vector<Entry>& builtIn() const { return builtIn_; }
   std::vector<Entry> scripts() const;
@@ -32,6 +34,7 @@ class PedalLibrary {
  private:
   const script::ScriptFolder& scripts_;
   CabinetFolder& cabinets_;
+  double roundTripSeconds_;
   std::vector<Entry> builtIn_;
 };
 

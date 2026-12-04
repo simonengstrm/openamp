@@ -36,7 +36,8 @@ struct Preset {
 Preset capture(Engine& engine);
 
 // Puts a preset on the board. Returns the pedals that had to be left out because
-// the library doesn't have them.
+// the library doesn't have them. A looper that holds a recording stays and goes on
+// playing, whether the preset has one or not, unless the preset has no pedals at all.
 std::vector<std::string> apply(const Preset& preset, Engine& engine, const PedalLibrary& library);
 
 }  // namespace amp

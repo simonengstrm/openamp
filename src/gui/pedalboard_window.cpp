@@ -6,6 +6,7 @@
 #include <format>
 #include <utility>
 
+#include "gui/looper_controls.h"
 #include "imgui.h"
 #include "rlImGui.h"
 #include "theme.h"
@@ -133,6 +134,13 @@ void PedalboardWindow::handleKeys() {
   if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup)) return;
   if (ImGui::IsKeyPressed(ImGuiKey_T, false)) isTuning_ = !isTuning_;
   if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) isTuning_ = false;
+  if (isTuning_) return;  // what the looper does should be seen
+  for (std::size_t slot = 0; slot < engine_.chain().size(); slot++) {
+    if (auto* looper = dynamic_cast<Looper*>(&engine_.chain().at(slot))) {
+      handleLooperKeys(*looper);
+      break;  // there are only so many keys
+    }
+  }
 }
 
 void PedalboardWindow::drawBoardHeader() {

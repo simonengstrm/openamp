@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "engine/looper.h"
+#include "gui/looper_controls.h"
 #include "theme.h"
 
 namespace amp {
@@ -71,6 +73,7 @@ PedalSkin skinOf(const std::string& type) {
                      : type == "builtin:Drive"  ? IM_COL32(52, 124, 78, 255)
                      : type == "builtin:Filter" ? IM_COL32(112, 82, 158, 255)
                      : type == "builtin:Delay"  ? IM_COL32(44, 102, 156, 255)
+                     : type == "builtin:Looper" ? IM_COL32(122, 44, 58, 255)
                                                 : colorOfScript(type);
   return {body, IM_COL32(255, 255, 255, 255), IM_COL32(255, 236, 190, 255), red};
 }
@@ -86,6 +89,7 @@ std::string labelOf(const std::string& name) {
 PedalCard::PedalCard(const Pedal& pedal, widgets::ControlStyle style, float maxWidth)
     : style_(style),
       isCabinet_(PedalLibrary::isCabinet(pedal.type())),
+      isLooper_(dynamic_cast<const Looper*>(&pedal) != nullptr),
       cell_(widgets::controlSize(style)) {
   const std::size_t count = pedal.knobs().size();
   const float freeHeight = bodyHeight - (isCabinet_ ? choiceHeight : 0.0f);
@@ -104,6 +108,9 @@ PedalCard::PedalCard(const Pedal& pedal, widgets::ControlStyle style, float maxW
   size_ = {2.0f * padding + std::max(minWidth, static_cast<float>(columns_) * cell_.x),
            topHeight + bodyHeight + nameHeight + switchHeight + extraHeight};
   if (isCabinet_ && columns_ == 1) cell_.x = minWidth;
+  if (isLooper_) {
+    size_ = {2.0f * padding + looperWidth, topHeight + bodyHeight + nameHeight + switchHeight};
+  }
 }
 
 void PedalCard::draw(Pedal& pedal, std::size_t slot, ImVec2 corner, const PedalLibrary& library,
@@ -154,6 +161,11 @@ void PedalCard::draw(Pedal& pedal, std::size_t slot, ImVec2 corner, const PedalL
     ImGui::TextUnformatted(
         "Stopped: the result was infinite or not a number. Switch off and on to retry.");
     ImGui::PopTextWrapPos();
+  } else if (isLooper_) {
+    auto& looper = static_cast<Looper&>(pedal);
+    drawLooperTracks(looper, style_, inside, bodyHeight, {skin.text, skin.value});
+    drawLooperFooter(looper, {inside.x, end.y - switchHeight}, {looperWidth, switchHeight - 8.0f},
+                     skin.text);
   } else {
     if (isCabinet_) drawCabinetChoice(pedal, slot, inside, library, edits);
     drawControls(pedal, inside, skin);

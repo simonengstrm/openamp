@@ -21,6 +21,9 @@ class SmoothedValue {
     return current_;
   }
 
+  // For when nobody is listening.
+  void jumpTo(float value) noexcept { current_ = value; }
+
   float current() const noexcept { return current_; }
 
  private:

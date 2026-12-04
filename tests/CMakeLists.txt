@@ -22,3 +22,8 @@ add_executable(tuner_test tuner_test.cpp)
 target_link_libraries(tuner_test PRIVATE amp_engine amp_warnings)
 
 add_test(NAME tuner COMMAND tuner_test)
+
+add_executable(looper_test looper_test.cpp)
+target_link_libraries(looper_test PRIVATE amp_engine amp_warnings)
+
+add_test(NAME looper COMMAND looper_test)

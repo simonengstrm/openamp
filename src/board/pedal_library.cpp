@@ -4,6 +4,7 @@
 
 #include "cabinet/cabinet_models.h"
 #include "engine/amp.h"
+#include "engine/looper.h"
 #include "engine/pedals.h"
 
 namespace amp {
@@ -14,17 +15,21 @@ constexpr std::string_view scriptPrefix = "script:";
 constexpr std::string_view modelPrefix = "cabinet:";
 constexpr std::string_view responsePrefix = "ir:";
 
-std::vector<std::shared_ptr<Pedal>> makeBuiltIn() {
+std::vector<std::shared_ptr<Pedal>> makeBuiltIn(double roundTripSeconds) {
   auto pedals = makePedals();
   pedals.push_back(std::make_shared<Amp>());
+  pedals.push_back(std::make_shared<Looper>(roundTripSeconds));
   return pedals;
 }
 
 }  // namespace
 
-PedalLibrary::PedalLibrary(const script::ScriptFolder& scripts, CabinetFolder& cabinets)
-    : scripts_(scripts), cabinets_(cabinets) {
-  for (const auto& pedal : makeBuiltIn()) builtIn_.push_back({pedal->type(), pedal->name()});
+PedalLibrary::PedalLibrary(const script::ScriptFolder& scripts, CabinetFolder& cabinets,
+                           double roundTripSeconds)
+    : scripts_(scripts), cabinets_(cabinets), roundTripSeconds_(roundTripSeconds) {
+  for (const auto& pedal : makeBuiltIn(roundTripSeconds)) {
+    builtIn_.push_back({pedal->type(), pedal->name()});
+  }
 }
 
 std::vector<PedalLibrary::Entry> PedalLibrary::scripts() const {
@@ -63,7 +68,7 @@ std::shared_ptr<Pedal> PedalLibrary::create(const std::string& type) const {
     }
     return nullptr;
   }
-  for (auto& pedal : makeBuiltIn()) {
+  for (auto& pedal : makeBuiltIn(roundTripSeconds_)) {
     if (pedal->type() == type) return pedal;
   }
   return nullptr;

@@ -42,6 +42,7 @@ class PedalCard {
 
   widgets::ControlStyle style_;
   bool isCabinet_;
+  bool isLooper_;
   std::size_t columns_;
   std::size_t rows_;
   ImVec2 cell_;

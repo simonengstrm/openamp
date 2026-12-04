@@ -51,6 +51,9 @@ class Pedal {
 
   // True if the pedal gave up and now just passes its input on.
   virtual bool hasFailed() const { return false; }
+  // True if it holds something that was played, and that another pedal of the same type
+  // wouldn't have. Such a pedal isn't thrown away for a change of preset.
+  virtual bool hasRecording() const { return false; }
 
   void prepare(double sampleRate);
   void process(float* samples, std::size_t frames) noexcept;
@@ -60,6 +63,8 @@ class Pedal {
 
   // Allocate here, and only here.
   virtual void onPrepare() {}
+  // Before every block of samples, also while the pedal is off.
+  virtual void beginBlock() noexcept {}
   // Forget all sound: called when the pedal has faded out, so that it doesn't
   // come back with an old echo.
   virtual void reset() noexcept = 0;

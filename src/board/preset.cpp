@@ -6,6 +6,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <ranges>
 
 namespace amp {
 
@@ -101,9 +102,26 @@ Preset capture(Engine& engine) {
 }
 
 std::vector<std::string> apply(const Preset& preset, Engine& engine, const PedalLibrary& library) {
+  struct Kept {
+    std::shared_ptr<Pedal> pedal;
+    std::size_t behind;  // how many pedals come after it
+  };
+  std::vector<Kept> kept;
+  PedalChain& chain = engine.chain();
+  for (std::size_t slot = 0; slot < chain.size() && !preset.pedals.empty(); slot++) {
+    if (chain.at(slot).hasRecording()) kept.push_back({chain.share(slot), chain.size() - 1 - slot});
+  }
+
   std::vector<std::string> missing;
   std::vector<std::shared_ptr<Pedal>> pedals;
   for (const Preset::PedalState& state : preset.pedals) {
+    const auto same = std::ranges::find_if(
+        kept, [&](const Kept& other) { return other.pedal->type() == state.type; });
+    if (same != kept.end()) {
+      pedals.push_back(std::move(same->pedal));
+      kept.erase(same);
+      continue;
+    }
     auto pedal = library.create(state.type);
     if (!pedal) {
       missing.push_back(state.type.substr(state.type.find(':') + 1));
@@ -118,8 +136,13 @@ std::vector<std::string> apply(const Preset& preset, Engine& engine, const Pedal
     pedal->setEnabled(state.enabled);
     pedals.push_back(std::move(pedal));
   }
+  // The last ones first, so that the others are counted as they were.
+  for (Kept& other : kept | std::views::reverse) {
+    const std::size_t slot = pedals.size() - std::min(other.behind, pedals.size());
+    pedals.insert(pedals.begin() + static_cast<std::ptrdiff_t>(slot), std::move(other.pedal));
+  }
   engine.setGainDb(preset.volumeDb);
-  engine.chain().set(std::move(pedals));
+  chain.set(std::move(pedals));
   return missing;
 }
 

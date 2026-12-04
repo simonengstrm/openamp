@@ -28,6 +28,8 @@ class PedalChain {
   // Control thread. Slot 0 is the first pedal the signal meets.
   std::size_t size() const { return pedals_.size(); }
   Pedal& at(std::size_t slot) { return *pedals_[slot]; }
+  // For putting it on the next board as well.
+  PedalPtr share(std::size_t slot) const { return pedals_[slot]; }
   // Puts a pedal in front of the one in `slot`, or at the end if slot is size().
   void insert(std::size_t slot, PedalPtr pedal);
   // Takes a pedal out and puts it back so that it ends up in slot `to`.
@@ -36,7 +38,8 @@ class PedalChain {
   // by name.
   void replace(std::size_t slot, PedalPtr pedal);
   void remove(std::size_t slot);
-  // A whole new board at once, with a single short fade.
+  // A whole new board at once, with a single short fade. Pedals that are also on the
+  // current one go on undisturbed.
   void set(std::vector<PedalPtr> pedals);
   // Frees pedals the audio thread is done with. Call regularly: until it has
   // been, the next change has to wait.

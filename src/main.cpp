@@ -169,7 +169,8 @@ int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
   std::filesystem::create_directories(options.cabinets, ignored);
   amp::CabinetFolder cabinets(options.cabinets);
 
-  const amp::PedalLibrary library(scripts, cabinets);
+  const amp::PedalLibrary library(scripts, cabinets,
+                                  stream.reportedInputLatency + stream.reportedOutputLatency);
   amp::PresetFolder presets(options.presets);
   amp::Session session(engine, library, presets);
   session.restore();
