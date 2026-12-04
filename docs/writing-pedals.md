@@ -79,6 +79,7 @@ memory.
 | `lowpass(x, cutoff, resonance)` | Removes what is above the cutoff, in Hz. Resonance is optional; around 5 it starts to sound like a wah. |
 | `highpass(x, cutoff, resonance)` | Removes what is below. |
 | `bandpass(x, cutoff, resonance)` | Keeps what is around it. |
+| `x - 2 * bandpass(x, cutoff, 0.5)` | Not a function of its own, but handy: shifts the timing around the cutoff and leaves the loudness alone. See `phaser.pedal`. |
 | `sine(frequency)` | A wave between -1 and 1. |
 | `noise()` | Random values between -1 and 1. |
 | `line.read(ms)`, `line.write(x)` | See above. The shortest delay is one sample. |

@@ -83,7 +83,8 @@ given with `--pedals`.
 An electric guitar sounds the way it does because of the speaker, which lets
 through hardly anything above 5 kHz. Distortion without one is fizzy and thin. So
 put a **cabinet** after the **amp**, or after the Drive or a fuzz of your own. The
-presets that start with "Amp" are a place to begin.
+presets that start with "Amp" are a place to begin, and the ones that start with
+"Phaser" add a phaser and a reverb, both of them scripts.
 
 On the amp, `gain` is how much the preamp distorts. `bass`, `mid` and `treble`
 behave like the ones of a British amp: they influence each other, and none of them

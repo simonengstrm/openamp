@@ -1,0 +1,30 @@
+volume 0
+
+pedal on builtin:Gate
+  threshold -65
+  release 200
+
+pedal on script:phaser
+  speed 0.4
+  depth 0.8
+  feedback 0.25
+  mix 1
+
+pedal on builtin:Amp
+  gain 1.5
+  bass 4
+  mid 5
+  treble 6
+  presence 4
+  master 3
+  level -8
+
+pedal on cabinet:2x12 open
+  low cut 20
+  high cut 20000
+  level 0
+
+pedal on script:reverb
+  intensity 4
+  tone 4000
+  mix 0.25

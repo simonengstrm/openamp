@@ -1,0 +1,90 @@
+# Reverb pedal!
+#
+# A room is thousands of echoes, too close together to hear one by one. Here, eight
+# delay lines feed back into each other, so every echo turns into eight new ones.
+
+intensity = knob(1, 10, default=4)    # from a small room to a church
+tone = knob(1000, 10000, default=4000, unit="Hz", log=True)    # lower is darker
+mix = knob(0, 1, default=0.3)
+
+# The walls. The times below are for the church, and smaller rooms shrink them. No
+# time is a multiple of another: echoes that fall on the same moment sound like a
+# metal pipe.
+wall1 = delay_line(max_ms=140)
+wall2 = delay_line(max_ms=140)
+wall3 = delay_line(max_ms=140)
+wall4 = delay_line(max_ms=140)
+wall5 = delay_line(max_ms=140)
+wall6 = delay_line(max_ms=140)
+wall7 = delay_line(max_ms=140)
+wall8 = delay_line(max_ms=140)
+
+# Short ones that smear the pick attack, so that it doesn't rattle.
+smear1 = delay_line(max_ms=30)
+smear2 = delay_line(max_ms=30)
+smear3 = delay_line(max_ms=30)
+smear4 = delay_line(max_ms=30)
+
+size = 1       # of the room: 1 is the church
+seconds = 1    # until a sound has faded by 60 dB
+
+# How long the way to a wall is. It drifts a little, so that a long note doesn't get
+# stuck on the same few resonances, which then throb like a tremolo.
+def way(ms, speed):
+    return ms * size + 0.25 * sine(speed)
+
+# What is left of a sound after that way: less of everything, and of treble most.
+def fade(sound, ms):
+    return lowpass(sound, tone) * 10 ** (-3 * ms * size / 1000 / seconds)
+
+def process(x):
+    far = (intensity - 1) / 9        # 0 is the small room, 1 the church
+    size = 0.22 ** (1 - far)
+    seconds = 0.4 * 12.5 ** far      # 0.4 s to 5 s
+
+    # Smear: the sound goes through a delay and around it, with opposite signs.
+    late = smear1.read(5.3 * size)
+    y = x - late * 0.65
+    smear1.write(y)
+    new = late + y * 0.65
+
+    late = smear2.read(9.7 * size)
+    y = new - late * 0.65
+    smear2.write(y)
+    new = late + y * 0.65
+
+    late = smear3.read(16.9 * size)
+    y = new - late * 0.65
+    smear3.write(y)
+    new = late + y * 0.65
+
+    late = smear4.read(26.3 * size)
+    y = new - late * 0.65
+    smear4.write(y)
+    new = late + y * 0.65
+
+    # What comes back from the walls.
+    a = fade(wall1.read(way(37.3, 0.31)), 37.3)
+    b = fade(wall2.read(way(50.9, 0.37)), 50.9)
+    c = fade(wall3.read(way(64.1, 0.43)), 64.1)
+    d = fade(wall4.read(way(77.9, 0.53)), 77.9)
+    e = fade(wall5.read(way(90.7, 0.59)), 90.7)
+    f = fade(wall6.read(way(104.3, 0.67)), 104.3)
+    g = fade(wall7.read(way(117.1, 0.73)), 117.1)
+    h = fade(wall8.read(way(131.3, 0.83)), 131.3)
+
+    # Each wall gets the new sound, the echo of the next wall, and a share of all the
+    # others. Taking off a quarter of the sum spreads the energy without adding any,
+    # so it can't run away.
+    share = (a + b + c + d + e + f + g + h) / 4
+    wall1.write(new + b - share)
+    wall2.write(new + c - share)
+    wall3.write(new + d - share)
+    wall4.write(new + e - share)
+    wall5.write(new + f - share)
+    wall6.write(new + g - share)
+    wall7.write(new + h - share)
+    wall8.write(new + a - share)
+
+    reverb = highpass(a - b + c - d + e - f + g - h, 100)    # without the rumble
+    return x + reverb * 0.6 * mix

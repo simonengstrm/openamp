@@ -1,0 +1,23 @@
+# The sound and a copy of it with shifted timing, added up. Where the two are opposite
+# they cancel out, which leaves two holes in the sound. The swirl is the holes moving.
+
+speed    = knob(0.05, 8, default=0.5, unit="Hz", log=True)
+depth    = knob(0, 1, default=0.8)      # how far the holes move
+feedback = knob(0, 0.8, default=0.3)    # more is sharper, like a voice
+mix      = knob(0, 1, default=1)        # the holes are deepest at 1
+
+shifted = 0    # the copy; keeps its value for the feedback
+
+# Shifts the timing around the cutoff and leaves the loudness alone.
+def shift(x, cutoff):
+    return x - 2 * bandpass(x, cutoff, resonance=0.5)
+
+def process(x):
+    # Up and down in octaves, which is how pitch is heard: 1.5 each way at most.
+    cutoff = 600 * 2 ** (1.5 * depth * sine(speed))
+
+    y = x + shifted * feedback
+    shifted = shift(shift(y, cutoff), cutoff)
+    phased = (y + shifted) / 2 * (1 - feedback * 0.7)    # feedback makes it louder
+
+    return x * (1 - mix) + phased * mix
