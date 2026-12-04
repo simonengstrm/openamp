@@ -32,6 +32,7 @@ add_library(amp_engine STATIC
     engine/pedal_chain.h
     engine/pedals.cpp
     engine/pedals.h
+    engine/recent_samples.h
     engine/smoothed_value.h
     engine/soft_clip.h
     script/compiler.cpp
@@ -42,6 +43,12 @@ add_library(amp_engine STATIC
     script/script_pedal.cpp
     script/script_pedal.h
     script/syntax.h
+    tuner/pitch_detector.cpp
+    tuner/pitch_detector.h
+    tuner/tuner.cpp
+    tuner/tuner.h
+    tuner/tunings.cpp
+    tuner/tunings.h
 )
 target_include_directories(amp_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(amp_engine PRIVATE amp_warnings)
@@ -68,6 +75,8 @@ add_executable(amp_playground
     gui/settings.h
     gui/theme.cpp
     gui/theme.h
+    gui/tuner_panel.cpp
+    gui/tuner_panel.h
     gui/widgets.cpp
     gui/widgets.h
 )

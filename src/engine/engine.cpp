@@ -58,6 +58,7 @@ void Engine::process(const float* in, float* out, std::size_t frames) noexcept {
     out[i] = x;
   }
 
+  recentInput_.write(out, frames);
   chain_.process(out, frames);
 
   for (std::size_t i = 0; i < frames; i++) {

@@ -35,7 +35,8 @@ PedalboardWindow::PedalboardWindow(Engine& engine, script::ScriptFolder& scripts
       levelBar_(engine),
       presetPanel_(session, presets),
       libraryPanel_(library, edits_),
-      boardView_(engine.chain(), library, edits_) {
+      boardView_(engine.chain(), library, edits_),
+      tunerPanel_(engine, stream_.sampleRate, findTuning(settings_.tuning)) {
   SetTraceLogLevel(LOG_WARNING);
   SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
   InitWindow(1280, 760, "Amp Playground");
@@ -79,9 +80,7 @@ void PedalboardWindow::drawFrame() {
   ClearBackground(BLACK);
   rlImGuiBegin();
 
-  if (ImGui::IsKeyPressed(ImGuiKey_Space, false) && !ImGui::GetIO().WantTextInput) {
-    engine_.setMuted(!engine_.isMuted());
-  }
+  handleKeys();
 
   ImGui::SetNextWindowPos({0, 0});
   ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize);
@@ -107,7 +106,13 @@ void PedalboardWindow::drawFrame() {
   ImGui::BeginGroup();
   const float top = ImGui::GetCursorPosY();
   drawBoardHeader();
-  boardView_.draw(height - (ImGui::GetCursorPosY() - top), settings_.controls);
+  const float boardHeight = height - (ImGui::GetCursorPosY() - top);
+  if (!isTuning_) {
+    boardView_.draw(boardHeight, settings_.controls);
+  } else if (tunerPanel_.draw(boardHeight, GetTime(), GetFrameTime())) {
+    settings_.tuning = tunerPanel_.tuning().name;
+    saveSettings(settingsFile(), settings_);
+  }
   ImGui::EndGroup();
 
   for (const Problem& problem : problems) {
@@ -122,8 +127,17 @@ void PedalboardWindow::drawFrame() {
   edits_.apply();
 }
 
+void PedalboardWindow::handleKeys() {
+  if (ImGui::GetIO().WantTextInput) return;
+  if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) engine_.setMuted(!engine_.isMuted());
+  if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup)) return;
+  if (ImGui::IsKeyPressed(ImGuiKey_T, false)) isTuning_ = !isTuning_;
+  if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) isTuning_ = false;
+}
+
 void PedalboardWindow::drawBoardHeader() {
   constexpr ImVec2 choiceSize{170.0f, 28.0f};
+  constexpr float tunerWidth = 80.0f;
   const ImVec2 corner = ImGui::GetCursorScreenPos();
   const float width = ImGui::GetContentRegionAvail().x;
   const bool isNamed = !session_.name().empty();
@@ -131,12 +145,25 @@ void PedalboardWindow::drawBoardHeader() {
                   {.font = theme::fonts().display,
                    .size = 25.0f,
                    .color = isNamed ? theme::text : theme::dimText},
-                  theme::Align::left, width - choiceSize.x - 110.0f);
+                  theme::Align::left, width - choiceSize.x - tunerWidth - 120.0f);
   const float choiceX = corner.x + width - choiceSize.x;
+  const float tunerX = choiceX - 10.0f - tunerWidth;
   if (isNamed && session_.isChanged()) {
-    theme::drawText({choiceX - 16.0f, corner.y + 5.0f}, "changed",
+    theme::drawText({tunerX - 16.0f, corner.y + 5.0f}, "changed",
                     {.size = 16.0f, .color = theme::accent}, theme::Align::right);
   }
+
+  ImGui::SetCursorScreenPos({tunerX, corner.y});
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.5f * choiceSize.y);
+  ImGui::PushFont(theme::fonts().bold, 15.0f);
+  const ImVec2 tunerSize{tunerWidth, choiceSize.y};
+  if (isTuning_ ? theme::mainButton("Tuner", theme::accent, tunerSize)
+                : ImGui::Button("Tuner", tunerSize)) {
+    isTuning_ = !isTuning_;
+  }
+  ImGui::PopFont();
+  ImGui::PopStyleVar();
+  ImGui::SetItemTooltip(isTuning_ ? "Back to the pedals (T)" : "Tune the guitar (T)");
 
   ImGui::SetCursorScreenPos({choiceX, corner.y});
   const auto controls = static_cast<widgets::ControlStyle>(widgets::choice(

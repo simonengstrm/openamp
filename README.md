@@ -78,6 +78,20 @@ and right-click to reset it. All of that works for sliders as well.
 Your own pedals come from the folder `pedals` where you start the app, or the one
 given with `--pedals`.
 
+### Tuner
+
+Press **T** or click "Tuner" to swap the board for a tuner, and again to go back. Pick a
+tuning from the menu (standard, drop, open and more, also for 7 strings, bass and
+ukulele), play one string at a time, and turn until the pointer is in the green. A
+string that stays there gets a check mark.
+
+The tuner finds out which string it is by itself. When one is far off, as on the way
+from standard to drop C, click the string you are tuning. "Any note" at the end of the
+menu tells the nearest note of whatever you play.
+
+It listens to the guitar before the pedals, so it doesn't matter what is on the board.
+It also works while muted: press space first if you want to tune in silence.
+
 ### Amp and cabinet
 
 An electric guitar sounds the way it does because of the speaker, which lets
@@ -165,11 +179,14 @@ polling, with large host buffers. On a wireless headset it also fails to open.
 - `src/board/` is the pedal library and presets: what can be on the board, and
   saving and restoring what is.
 - `src/cabinet/` makes the built-in cabinets and reads others from WAV files.
+- `src/tuner/` finds the pitch of a string and compares it to a tuning. To add a
+  tuning, add a line to `tunings.cpp`.
 - `src/gui/` is the window. `board_view.cpp` arranges the pedals in rows,
   `pedal_card.cpp` draws one, `widgets.cpp` has the knobs and switches, and
   `theme.cpp` the colors and fonts.
 - `src/main.cpp` reads the options and connects the rest.
-- `tests/` runs the engine, the amp, the language and presets offline, examples included.
+- `tests/` runs the engine, the amp, the language, presets and the tuner offline,
+  examples included.
 
 Code on the audio thread must not allocate, lock or do I/O. At 64 frames and
 48 kHz it has 1.3 ms per buffer, and being late once is an audible click.

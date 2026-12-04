@@ -1,5 +1,6 @@
 #pragma once
 #include <filesystem>
+#include <string>
 
 #include "gui/widgets.h"
 
@@ -8,6 +9,7 @@ namespace amp {
 // What the user likes the window to be like, between runs of the app.
 struct Settings {
   widgets::ControlStyle controls = widgets::ControlStyle::knobs;
+  std::string tuning;  // by name; empty before the first choice
 };
 
 // The defaults for whatever isn't in the file, or if there is none.

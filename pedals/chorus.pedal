@@ -1,0 +1,55 @@
+# Chorus pedal, duplicated tracks!
+# Track 1, dry line
+# Track 2, detuned 20 cents
+# Track 3, detuned + delayed 22ms
+# Track 4, like track 3, but detuned the other way and phase inverted
+#
+# In stereo, track 4 would be track 3 itself, inverted on one side. This app is mono,
+# where the two would cancel out completely. Detuned the other way, they don't.
+
+cents = knob(0, 50, default=20)
+delay = knob(15, 50, default=22, unit="ms")
+mix   = knob(0, 1, default=0.5)
+
+tape = delay_line(max_ms=80)    # the last moments of the input, for all tracks
+
+# Reading a recording while moving towards its end plays it faster, so higher. That
+# works for `sweep` ms, then it has to start over. So there are two readers, half a
+# sweep apart, and each is silent while it jumps back.
+sweep = 25
+position = 0    # of the first reader, from 0 to 1
+
+def volume(reader):
+  return sin(pi * reader) ** 2
+
+def detune_up(ms):
+  other = (position + 0.5) % 1
+  a = tape.read(ms + sweep * (1 - position)) * volume(position)
+  b = tape.read(ms + sweep * (1 - other)) * volume(other)
+  return a + b
+
+def detune_down(ms):
+  other = (position + 0.5) % 1
+  a = tape.read(ms + sweep * position) * volume(position)
+  b = tape.read(ms + sweep * other) * volume(other)
+  return a + b
+
+def process(input_signal):
+  tape.write(input_signal)
+  speed = 2 ** (cents / 1200) - 1    # 20 cents is 1.2% faster
+  position = (position + speed * 1000 / sweep / sample_rate) % 1
+
+  # Track 1: Dry signal
+  track1 = input_signal
+
+  # Track 2: Detuned
+  track2 = detune_up(0)
+
+  # Track 3: Detuned and delayed
+  track3 = detune_up(delay - sweep / 2)    # detuning takes half a sweep already
+
+  # Track 4: Detuned the other way, delayed and phase inverted
+  track4 = -detune_down(delay - sweep / 2)
+
+  # Mix all tracks together, and turn it down a bit because there are more of them
+  return (track1 + (track2 + track3 + track4) * mix) / (1 + 0.5 * mix)

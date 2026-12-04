@@ -5,6 +5,7 @@
 #include "decibel.h"
 #include "limiter.h"
 #include "pedal_chain.h"
+#include "recent_samples.h"
 #include "smoothed_value.h"
 
 namespace amp {
@@ -44,6 +45,9 @@ class Engine {
 
   Meters readMeters();
 
+  // What comes from the instrument, before the pedals.
+  const RecentSamples& recentInput() const { return recentInput_; }
+
  private:
   // Muted until someone asks for sound: with a microphone and speakers,
   // passing input straight through is a feedback loop.
@@ -53,6 +57,8 @@ class Engine {
   std::atomic<float> inputPeak_{0.0f};
   std::atomic<float> outputPeak_{0.0f};
   std::atomic<float> limiterGain_{1.0f};
+
+  RecentSamples recentInput_;
 
   PedalChain chain_;
 

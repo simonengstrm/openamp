@@ -14,6 +14,7 @@
 #include "gui/library_panel.h"
 #include "gui/preset_panel.h"
 #include "gui/settings.h"
+#include "gui/tuner_panel.h"
 #include "script/script_folder.h"
 
 namespace amp {
@@ -33,7 +34,8 @@ class PedalboardWindow {
   void drawFrame();
 
  private:
-  // What is on the board, and how its knobs look.
+  void handleKeys();
+  // What is on the board, how its knobs look, and the way to the tuner.
   void drawBoardHeader();
   struct Problem {
     std::string place;
@@ -56,6 +58,8 @@ class PedalboardWindow {
   PresetPanel presetPanel_;
   LibraryPanel libraryPanel_;
   BoardView boardView_;
+  TunerPanel tunerPanel_;
+  bool isTuning_ = false;
   double nextHousekeeping_ = 0.0;
 };
 

@@ -17,3 +17,8 @@ add_executable(amp_test amp_test.cpp)
 target_link_libraries(amp_test PRIVATE amp_engine amp_warnings)
 
 add_test(NAME amp COMMAND amp_test)
+
+add_executable(tuner_test tuner_test.cpp)
+target_link_libraries(tuner_test PRIVATE amp_engine amp_warnings)
+
+add_test(NAME tuner COMMAND tuner_test)
