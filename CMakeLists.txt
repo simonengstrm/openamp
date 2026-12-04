@@ -107,7 +107,7 @@ endif()
 install(TARGETS amp_playground RUNTIME DESTINATION ${app_dir} COMPONENT app)
 install(DIRECTORY pedals DESTINATION ${examples_dir} COMPONENT app FILES_MATCHING PATTERN "*.pedal")
 install(DIRECTORY presets DESTINATION ${examples_dir} COMPONENT app FILES_MATCHING PATTERN "*.preset")
-install(FILES README.md DESTINATION . COMPONENT app)
+install(FILES README.md LICENSE DESTINATION . COMPONENT app)
 install(DIRECTORY docs DESTINATION . COMPONENT app)
 install(FILES ${portaudio_SOURCE_DIR}/LICENSE.txt
     DESTINATION licenses RENAME portaudio.txt COMPONENT app)

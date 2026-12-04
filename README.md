@@ -268,3 +268,8 @@ pause of a millisecond is a click. This language has neither, by leaving things 
 the top of a file does all the allocating, functions are inlined and loops unrolled,
 so the bytecode only jumps forwards and its worst case is known before it runs. The
 heaviest script the compiler accepts takes about 10% of real time.
+
+## License
+
+[MIT](LICENSE). The libraries it uses have licenses of their own, which are in the folder
+`licenses` of every package.
