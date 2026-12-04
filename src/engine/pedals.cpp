@@ -41,7 +41,7 @@ float onePole(double timeConstantSeconds, double sampleRate) {
 }  // namespace
 
 // ---------------------------------------------------------------------------
-Gate::Gate() : Pedal("Gate", gateKnobs) {}
+Gate::Gate() : Pedal("builtin:Gate", "Gate", gateKnobs) {}
 
 void Gate::reset() noexcept {
   envelope_ = 0.0f;
@@ -65,7 +65,7 @@ float Gate::tick(float x) noexcept {
 }
 
 // ---------------------------------------------------------------------------
-Drive::Drive() : Pedal("Drive", driveKnobs) {}
+Drive::Drive() : Pedal("builtin:Drive", "Drive", driveKnobs) {}
 
 void Drive::reset() noexcept { lowpass_ = 0.0f; }
 
@@ -77,7 +77,7 @@ float Drive::tick(float x) noexcept {
 }
 
 // ---------------------------------------------------------------------------
-Filter::Filter() : Pedal("Filter", filterKnobs) {}
+Filter::Filter() : Pedal("builtin:Filter", "Filter", filterKnobs) {}
 
 void Filter::reset() noexcept { state1_ = state2_ = 0.0f; }
 
@@ -96,7 +96,7 @@ float Filter::tick(float x) noexcept {
 }
 
 // ---------------------------------------------------------------------------
-Delay::Delay() : Pedal("Delay", delayKnobs) {}
+Delay::Delay() : Pedal("builtin:Delay", "Delay", delayKnobs) {}
 
 void Delay::onPrepare() {
   // Two spare samples for the interpolation.

@@ -1,6 +1,5 @@
 #include "pedal_chain.h"
 
-#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -15,22 +14,22 @@ PedalChain::~PedalChain() {
   delete active_;
 }
 
-void PedalChain::swap(std::size_t slotA, std::size_t slotB) {
-  if (slotA == slotB) return;
-  std::swap(pedals_[slotA], pedals_[slotB]);
-  publish();
-}
-
-void PedalChain::add(PedalPtr pedal) {
+void PedalChain::insert(std::size_t slot, PedalPtr pedal) {
   if (sampleRate_ > 0.0) pedal->prepare(sampleRate_);
-  pedals_.push_back(std::move(pedal));
+  pedals_.insert(pedals_.begin() + static_cast<std::ptrdiff_t>(slot), std::move(pedal));
   publish();
 }
 
-void PedalChain::replace(const Pedal& old, PedalPtr pedal) {
-  const auto slot = std::ranges::find(pedals_, &old, &PedalPtr::get);
-  if (slot == pedals_.end()) return;
+void PedalChain::move(std::size_t from, std::size_t to) {
+  if (from == to) return;
+  PedalPtr pedal = std::move(pedals_[from]);
+  pedals_.erase(pedals_.begin() + static_cast<std::ptrdiff_t>(from));
+  pedals_.insert(pedals_.begin() + static_cast<std::ptrdiff_t>(to), std::move(pedal));
+  publish();
+}
 
+void PedalChain::replace(std::size_t slot, PedalPtr pedal) {
+  const Pedal& old = *pedals_[slot];
   for (std::size_t i = 0; i < pedal->knobs().size(); i++) {
     for (std::size_t j = 0; j < old.knobs().size(); j++) {
       const KnobSpec& now = pedal->knobs()[i];
@@ -42,12 +41,20 @@ void PedalChain::replace(const Pedal& old, PedalPtr pedal) {
   }
   pedal->setEnabled(old.isEnabled());
   if (sampleRate_ > 0.0) pedal->prepare(sampleRate_);
-  *slot = std::move(pedal);
+  pedals_[slot] = std::move(pedal);
   publish();
 }
 
-void PedalChain::remove(const Pedal& pedal) {
-  std::erase_if(pedals_, [&](const PedalPtr& other) { return other.get() == &pedal; });
+void PedalChain::remove(std::size_t slot) {
+  pedals_.erase(pedals_.begin() + static_cast<std::ptrdiff_t>(slot));
+  publish();
+}
+
+void PedalChain::set(std::vector<PedalPtr> pedals) {
+  if (sampleRate_ > 0.0) {
+    for (const PedalPtr& pedal : pedals) pedal->prepare(sampleRate_);
+  }
+  pedals_ = std::move(pedals);
   publish();
 }
 

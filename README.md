@@ -12,8 +12,9 @@ def process(x):
     return x * (1 - depth * wave)
 ```
 
-Save that as `pedals/tremolo.pedal` and it is on the board, knobs included. Change
-it and save again, and you hear the difference while playing. See
+Save that as `pedals/tremolo.pedal` and it is in the pedal library, knobs
+included. Drag it onto the board and play. Change the file and save again, and you
+hear the difference while playing. See
 [Writing pedals](docs/writing-pedals.md) for the whole language.
 
 Gate, drive, filter and delay are built in.
@@ -51,7 +52,13 @@ Set the level on the interface first: strum hard and turn its gain knob until
 the input meter peaks in the lighter band (-12 to -6 dB). The thin line and the
 number hold the highest recent peak. After that, use the volume slider.
 
-The signal runs through the pedals from left to right; the arrows move a pedal.
+### The board
+
+Drag pedals from the library at the bottom left onto the board, as many of each as
+you like, or double-click one to add it at the end. The signal runs from left to
+right. Drag a pedal by any part that isn't a knob to move it, and drop it on the
+library or click its x to take it off.
+
 Right-click resets a knob, Ctrl+click lets you type a value.
 
 | pedal | what it does | setting it |
@@ -63,6 +70,20 @@ Right-click resets a knob, Ctrl+click lets you type a value.
 
 Your own pedals come from the folder `pedals` where you start the app, or the one
 given with `--pedals`.
+
+### Presets
+
+A preset is the whole board: the pedals, their order and settings, and the volume.
+Click one to load it, also while playing. "Save" updates the current one, "Save as"
+makes a new one, and a right-click renames or deletes.
+
+Loading a preset never asks whether to save first. If the board had changes that
+weren't saved, a button below the list brings back the last such board. That goes
+for "Clear" as well. The board is also as you left it when you start the app again.
+
+Presets are small text files in the folder `presets`, or the one given with
+`--presets`, so you can copy, share and edit them. Pedals are looked up by name: a
+preset that uses `echo.pedal` sounds the way that file does now.
 
 Use one device for both input and output if you can. Two devices run on two
 clocks, which drift apart until samples are dropped or repeated. `--help` lists
@@ -112,9 +133,11 @@ polling, with large host buffers. On a wireless headset it also fails to open.
 - `src/script/` is the effect language: `parser.cpp` turns text into a tree,
   `compiler.cpp` turns that into bytecode, `script_pedal.cpp` runs it, and
   `script_folder.cpp` watches the files.
+- `src/board/` is the pedal library and presets: what can be on the board, and
+  saving and restoring what is.
 - `src/gui/` is the window.
 - `src/main.cpp` reads the options and connects the rest.
-- `tests/` runs the engine and the language offline, examples included.
+- `tests/` runs the engine, the language and presets offline, examples included.
 
 Code on the audio thread must not allocate, lock or do I/O. At 64 frames and
 48 kHz it has 1.3 ms per buffer, and being late once is an audible click.
@@ -126,9 +149,10 @@ Code on the audio thread must not allocate, lock or do I/O. At 64 frames and
 2. **Pedal chain in C++**: gate, drive, filter, delay; bypass and reordering.
    *Built.*
 3. **The effect language**, reloaded whenever a file is saved. *Built.*
-4. **Seeing the sound**: spectrum and waveform before and after each pedal.
+4. **Pedal library, drag and drop, presets**. *Built.*
+5. **Seeing the sound**: spectrum and waveform before and after each pedal.
    Also running a script over a WAV file, to work on it without an instrument.
-5. **Amp realism**: cabinet simulation, oversampled distortion, and native code
+6. **Amp realism**: cabinet simulation, oversampled distortion, and native code
    generation if the bytecode gets too slow.
 
 ## Why not real Python

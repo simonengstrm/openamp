@@ -54,6 +54,7 @@ struct StreamStats {
   unsigned inputDropouts;
   unsigned outputDropouts;
   double worstCallbackMs;  // must stay below the duration of one buffer
+  double load;             // recent share of the available time, 0..1
 };
 
 // Runs on the audio thread: must not allocate, lock or do I/O. Mono in and out.

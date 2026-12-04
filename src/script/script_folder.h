@@ -3,16 +3,20 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "engine/pedal_chain.h"
+#include "script/program.h"
 
 namespace amp::script {
 
-// Keeps the pedals on the board in step with the *.pedal files in a folder: a new
-// file adds a pedal, saving one replaces its pedal, deleting one removes it. While
-// a file has an error, its last working version keeps playing.
+// The *.pedal files in a folder, as pedals to put on the board. Saving a file also
+// updates every copy of its pedal that is on the board already. While a file has an
+// error, its last working version stays in use, and copies on the board outlive
+// their file.
 class ScriptFolder {
  public:
   struct Problem {
@@ -33,13 +37,19 @@ class ScriptFolder {
   bool exists() const { return exists_; }
   std::vector<Problem> problems() const;
 
+  // The pedals there are, without the ones that have never worked.
+  std::vector<std::string> names() const;
+  // Null if there is no such pedal.
+  std::shared_ptr<Pedal> create(const std::string& name) const;
+
  private:
   using Clock = std::chrono::steady_clock;
 
   struct Script {
     std::filesystem::file_time_type modified{};
     std::uintmax_t size = 0;
-    const Pedal* pedal = nullptr;  // owned by the chain; null until it first compiles
+    std::string name = {};
+    std::optional<Program> program = {};  // the last version that worked
     std::vector<Problem> problems = {};
     Clock::time_point lastSeen{};
   };

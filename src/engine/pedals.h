@@ -69,7 +69,7 @@ class Delay : public Pedal {
   std::size_t writePosition_ = 0;
 };
 
-// The board as it starts out, in playing order, everything switched off.
+// One of each built-in pedal, in a sensible playing order, switched off.
 std::vector<std::shared_ptr<Pedal>> makePedals();
 
 }  // namespace amp

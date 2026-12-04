@@ -160,7 +160,7 @@ void processingNeverTouchesTheHeap() {
   std::size_t whileProcessing = 0;
   probe.start();
   for (int i = 0; i < 1000; i++) {
-    if (i == 500) engine.chain().swap(0, 3);
+    if (i == 500) engine.chain().move(0, 3);
     if (i == 700) engine.chain().at(0).setEnabled(false);
     const std::size_t before = heapCalls;
     engine.process(input.data(), output.data(), input.size());
@@ -298,7 +298,7 @@ void orderMatters() {
     engine.chain().at(2).setEnabled(true);  // filter
     engine.chain().at(2).setKnob(amp::Filter::cutoff, 300.0f);
     makeLive(engine);
-    if (!filterLast) engine.chain().swap(1, 2);
+    if (!filterLast) engine.chain().move(1, 2);
     const auto output = run(engine, sine(200.0, 0.5f, 96000));
     float steepest = 0.0f;
     for (std::size_t i = 48000; i < output.size(); i++) {
@@ -309,7 +309,7 @@ void orderMatters() {
   CHECK(brightness(false) > 2.0f * brightness(true));
 }
 
-void swappingDoesNotClick() {
+void movingDoesNotClick() {
   amp::Engine engine;
   engine.chain().at(1).setEnabled(true);
   engine.chain().at(2).setEnabled(true);
@@ -323,7 +323,7 @@ void swappingDoesNotClick() {
     return result;
   };
   const auto before = run(engine, tone);
-  engine.chain().swap(1, 2);
+  engine.chain().move(1, 2);
   CHECK(engine.chain().at(1).name() == std::string_view("Filter"));
   const auto during = run(engine, tone);
   const auto after = run(engine, tone);
@@ -345,7 +345,7 @@ void survivesAbuse() {
     const amp::KnobSpec& spec = pedal.knobs()[knob];
     pedal.setKnob(knob, spec.min + unit(random) * (spec.max - spec.min));
     pedal.setEnabled(unit(random) < 0.8f);
-    if (i % 50 == 0) engine.chain().swap(random() % 4, random() % 4);
+    if (i % 50 == 0) engine.chain().move(random() % 4, random() % 4);
 
     for (float& x : block) x = 2.0f * unit(random) - 1.0f;
     if (i % 100 == 0) block[5] = std::numeric_limits<float>::infinity();
@@ -433,7 +433,7 @@ int main() {
   test("delay repeats on time", delayRepeatsOnTime);
   test("bypass is exact and forgets", bypassIsExactAndForgets);
   test("order matters", orderMatters);
-  test("swapping does not click", swappingDoesNotClick);
+  test("moving a pedal does not click", movingDoesNotClick);
   test("survives abuse", survivesAbuse);
   test("is fast enough", isFastEnough);
   test("probe finds the delay", probeFindsTheDelay);

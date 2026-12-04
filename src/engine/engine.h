@@ -40,6 +40,8 @@ class Engine {
   // Output volume, after the pedals.
   void setGainDb(float db) { gainTarget_.store(dbToGain(db), std::memory_order_relaxed); }
 
+  float gainDb() const { return gainToDb(gainTarget_.load(std::memory_order_relaxed)); }
+
   Meters readMeters();
 
  private:

@@ -14,8 +14,8 @@ constexpr float maxOutput = 8.0f;
 
 }  // namespace
 
-ScriptPedal::ScriptPedal(std::string name, Program program)
-    : Pedal(std::move(name), program.knobs), program_(std::move(program)) {}
+ScriptPedal::ScriptPedal(const std::string& name, Program program)
+    : Pedal("script:" + name, name, program.knobs), program_(std::move(program)) {}
 
 void ScriptPedal::onPrepare() {
   registers_.resize(program_.registers.size());

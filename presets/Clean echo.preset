@@ -1,0 +1,11 @@
+volume 0
+
+pedal on builtin:Gate
+  threshold -65
+  release 200
+
+pedal on script:echo
+  time 380
+  feedback 0.4
+  darkness 2800
+  mix 0.3

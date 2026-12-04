@@ -32,6 +32,9 @@ class Pedal {
   Pedal(const Pedal&) = delete;
   Pedal& operator=(const Pedal&) = delete;
 
+  // Which pedal this is, for finding or making another one like it, such as
+  // "builtin:Drive" or "script:echo".
+  const std::string& type() const { return type_; }
   const std::string& name() const { return name_; }
   std::span<const KnobSpec> knobs() const { return specs_; }
 
@@ -49,7 +52,7 @@ class Pedal {
   void process(float* samples, std::size_t frames) noexcept;
 
  protected:
-  Pedal(std::string name, std::vector<KnobSpec> specs);
+  Pedal(std::string type, std::string name, std::vector<KnobSpec> specs);
 
   // Allocate here, and only here.
   virtual void onPrepare() {}
@@ -70,6 +73,7 @@ class Pedal {
     float value = 0.0f;
   };
 
+  std::string type_;
   std::string name_;
   std::vector<KnobSpec> specs_;
   std::vector<Knob> knobs_;

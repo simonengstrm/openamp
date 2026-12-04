@@ -1,0 +1,10 @@
+volume 0
+
+pedal on builtin:Gate
+  threshold -55
+  release 120
+
+pedal on builtin:Drive
+  gain 22
+  tone 3500
+  level -14

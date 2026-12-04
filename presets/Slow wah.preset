@@ -1,0 +1,11 @@
+volume 0
+
+pedal on script:auto_wah
+  sensitivity 20
+  lowest 350
+  highest 2200
+  resonance 5
+
+pedal on script:tremolo
+  speed 3
+  depth 0.4

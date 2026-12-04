@@ -14,6 +14,9 @@
 #include <vector>
 
 #include "audio/audio_io.h"
+#include "board/pedal_library.h"
+#include "board/preset_folder.h"
+#include "board/session.h"
 #include "engine/engine.h"
 #include "engine/latency_probe.h"
 #include "gui/pedalboard_window.h"
@@ -37,6 +40,7 @@ constexpr std::string_view usage = R"(Usage: amp_playground [options]
   --buffer <frames>   buffer size (default: 64)
   --rate <hz>         sample rate (default: the device's own)
   --pedals <folder>   where your .pedal files are (default: pedals)
+  --presets <folder>  where presets are saved (default: presets)
   --exclusive         take sole control of the device (WASAPI only); other
                       programs go silent meanwhile
 
@@ -46,6 +50,7 @@ Names are matched anywhere in the device name, ignoring case.
 struct Options {
   amp::StreamConfig stream;
   std::filesystem::path pedals = "pedals";
+  std::filesystem::path presets = "presets";
   bool list = false;
   bool measure = false;
   bool help = false;
@@ -77,7 +82,7 @@ std::expected<Options, std::string> parseOptions(int argc, char* argv[]) {
       // Everything else takes a value.
       const bool known = arg == "--device" || arg == "--in" || arg == "--out" || arg == "--api" ||
                          arg == "--channel" || arg == "--buffer" || arg == "--rate" ||
-                         arg == "--pedals";
+                         arg == "--pedals" || arg == "--presets";
       if (!known) return std::unexpected(std::format("unknown option {}", arg));
       if (i + 1 == args.size()) return std::unexpected(std::format("{} needs a value", arg));
       const std::string_view value = args[++i];
@@ -91,6 +96,8 @@ std::expected<Options, std::string> parseOptions(int argc, char* argv[]) {
         options.stream.outputHint = value;
       } else if (arg == "--pedals") {
         options.pedals = value;
+      } else if (arg == "--presets") {
+        options.presets = value;
       } else if (arg == "--api") {
         options.stream.hostApiHint = value;
       } else if (arg == "--channel") {
@@ -140,7 +147,7 @@ void printStream(const amp::StreamDescription& stream) {
 }
 
 int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
-                  const std::filesystem::path& pedals) {
+                  const std::filesystem::path& pedals, const std::filesystem::path& presetFolder) {
   amp::Engine engine;
   engine.prepare(stream.sampleRate);
   amp::script::ScriptFolder scripts(pedals, engine.chain(), stream.sampleRate);
@@ -150,6 +157,11 @@ int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
                  "choose another with --pedals.",
                  pedals.string());
   }
+
+  const amp::PedalLibrary library(scripts);
+  amp::PresetFolder presets(presetFolder);
+  amp::Session session(engine, library, presets);
+  session.restore();
 
   const auto started = audio.start([&engine](const float* in, float* out, std::size_t frames) {
     engine.process(in, out, frames);
@@ -164,9 +176,11 @@ int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
   audio.resetStats();
 
   {
-    amp::PedalboardWindow window(engine, scripts, audio, stream);
+    amp::PedalboardWindow window(engine, scripts, library, presets, session, audio, stream);
     while (!window.shouldClose()) window.drawFrame();
   }
+
+  session.store();
 
   // The callback refers to `engine`, which is about to go out of scope.
   audio.close();
@@ -257,5 +271,5 @@ int main(int argc, char* argv[]) {
   printStream(*stream);
 
   return options->measure ? runMeasurement(audio, *stream)
-                          : runPedalboard(audio, *stream, options->pedals);
+                          : runPedalboard(audio, *stream, options->pedals, options->presets);
 }

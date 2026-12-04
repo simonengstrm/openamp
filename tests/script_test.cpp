@@ -383,17 +383,24 @@ void followsTheFolder() {
   write(folder / "gain.pedal", "g = knob(0, 4, default=2)\nh = knob(0, 1, default=0)\ndef process(x):\n    return x * g");
   scripts.scan();
   CHECK(scripts.exists() && scripts.problems().empty());
-  CHECK(chain.size() == builtIn + 1 && chain.at(builtIn).name() == "gain");
+  CHECK(scripts.names() == std::vector<std::string>{"gain"});
+  CHECK(chain.size() == builtIn);  // into the library, not onto the board
+  CHECK(!scripts.create("nope"));
+  chain.insert(builtIn, scripts.create("gain"));
+  CHECK(chain.at(builtIn).type() == "script:gain");
   CHECK(std::abs(output() - 0.1f) < 1e-4f);  // new pedals start switched off
   chain.at(builtIn).setEnabled(true);
   CHECK(std::abs(output() - 0.2f) < 1e-4f);
 
   // Saving a change keeps the switch, the slot and knobs that were turned.
   chain.at(builtIn).setKnob(0, 3.0f);
-  chain.swap(builtIn, 0);
+  chain.move(builtIn, 0);
+  chain.insert(1, scripts.create("gain"));  // a second copy, switched off
   write(folder / "gain.pedal", "g = knob(0, 4, default=2)\nh = knob(0, 1, default=0.5)\ndef process(x):\n    return x * g + h\n");
   scripts.scan();
-  CHECK(chain.size() == builtIn + 1 && chain.at(0).name() == "gain" && chain.at(0).isEnabled());
+  CHECK(chain.size() == builtIn + 2 && chain.at(0).name() == "gain" && chain.at(0).isEnabled());
+  CHECK(!chain.at(1).isEnabled() && std::abs(chain.at(1).knob(1) - 0.5f) < 1e-4f);
+  chain.remove(1);
   CHECK(std::abs(output() - 0.8f) < 1e-3f);
 
   // A mistake is reported, and the last good version plays on.
@@ -410,18 +417,18 @@ void followsTheFolder() {
   // An editor that deletes the file and writes a new one doesn't lose the pedal,
   std::filesystem::remove(folder / "gain.pedal");
   scripts.scan();
-  CHECK(chain.size() == builtIn + 1);
+  CHECK(scripts.names().size() == 1);
   write(folder / "gain.pedal", "def process(x):\n    return x * 4\n\n\n");
   scripts.scan();
   CHECK(chain.at(0).isEnabled());
   CHECK(std::abs(output() - 0.4f) < 1e-3f);
 
-  // but really deleting it does.
+  // but really deleting it takes it out of the library. What's on the board stays.
   std::filesystem::remove(folder / "gain.pedal");
   std::this_thread::sleep_for(std::chrono::milliseconds(1100));
   scripts.scan();
-  CHECK(chain.size() == builtIn);
-  CHECK(std::abs(output() - 0.1f) < 1e-4f);
+  CHECK(scripts.names().empty());
+  CHECK(std::abs(output() - 0.4f) < 1e-3f);
 
   std::filesystem::remove_all(folder);
 }
@@ -452,10 +459,10 @@ void replacesPedalsWhilePlaying() {
   std::minstd_rand random(5);
   for (int i = 0; i < 600; i++) {
     switch (random() % 4) {
-      case 0: if (chain.size() < 12) chain.add(make(i)); break;
-      case 1: chain.replace(chain.at(random() % chain.size()), make(i)); break;
-      case 2: if (chain.size() > 2) chain.remove(chain.at(random() % chain.size())); break;
-      default: chain.swap(random() % chain.size(), random() % chain.size());
+      case 0: if (chain.size() < 12) chain.insert(random() % (chain.size() + 1), make(i)); break;
+      case 1: chain.replace(random() % chain.size(), make(i)); break;
+      case 2: if (chain.size() > 2) chain.remove(random() % chain.size()); break;
+      default: chain.move(random() % chain.size(), random() % chain.size());
     }
     if (i % 3 == 0) std::this_thread::sleep_for(std::chrono::microseconds(200));
     chain.collectGarbage();

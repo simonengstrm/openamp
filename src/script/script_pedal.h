@@ -12,7 +12,7 @@ namespace amp::script {
 // A pedal whose sound comes from a compiled script.
 class ScriptPedal : public Pedal {
  public:
-  ScriptPedal(std::string name, Program program);
+  ScriptPedal(const std::string& name, Program program);
 
   // The script produced infinity or something that isn't a number. The pedal lets
   // its input through until it is switched off and on again.

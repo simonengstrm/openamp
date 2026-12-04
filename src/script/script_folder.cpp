@@ -6,7 +6,6 @@
 #include <system_error>
 #include <utility>
 
-#include "script/program.h"
 #include "script/script_pedal.h"
 
 namespace amp::script {
@@ -17,7 +16,7 @@ using namespace std::chrono_literals;
 
 constexpr auto scanInterval = 200ms;
 // Many editors save by deleting the file and putting a new one in its place.
-// Dropping the pedal in between would lose its knobs and its slot.
+// The pedal shouldn't vanish from the library in between.
 constexpr auto gracePeriod = 1s;
 constexpr std::uintmax_t maxFileSize = 256 * 1024;
 
@@ -66,7 +65,6 @@ void ScriptFolder::scan() {
       ++script;
       continue;
     }
-    if (script->second.pedal) chain_.remove(*script->second.pedal);
     script = scripts_.erase(script);
   }
 }
@@ -88,16 +86,34 @@ void ScriptFolder::load(const std::filesystem::path& path, Script& script) {
   const std::string source{std::istreambuf_iterator<char>(stream), {}};
 
   try {
-    auto pedal = std::make_shared<ScriptPedal>(utf8(path.stem()), compile(source, sampleRate_));
-    const Pedal* old = std::exchange(script.pedal, pedal.get());
-    if (old) {
-      chain_.replace(*old, std::move(pedal));
-    } else {
-      chain_.add(std::move(pedal));
+    script.name = utf8(path.stem());
+    script.program = compile(source, sampleRate_);
+    for (std::size_t slot = 0; slot < chain_.size(); slot++) {
+      if (chain_.at(slot).type() == "script:" + script.name) {
+        chain_.replace(slot, std::make_shared<ScriptPedal>(script.name, *script.program));
+      }
     }
   } catch (const Error& error) {
     script.problems.push_back({file, error.line, error.what()});
   }
+}
+
+std::vector<std::string> ScriptFolder::names() const {
+  std::vector<std::string> names;
+  for (const auto& entry : scripts_) {
+    if (entry.second.program) names.push_back(entry.second.name);
+  }
+  return names;
+}
+
+std::shared_ptr<Pedal> ScriptFolder::create(const std::string& name) const {
+  for (const auto& entry : scripts_) {
+    const Script& script = entry.second;
+    if (script.program && script.name == name) {
+      return std::make_shared<ScriptPedal>(script.name, *script.program);
+    }
+  }
+  return nullptr;
 }
 
 std::vector<ScriptFolder::Problem> ScriptFolder::problems() const {

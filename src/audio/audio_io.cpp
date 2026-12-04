@@ -247,7 +247,8 @@ StreamStats AudioIO::stats() const {
   return {.callbacks = callbacks_.load(std::memory_order_relaxed),
           .inputDropouts = inputDropouts_.load(std::memory_order_relaxed),
           .outputDropouts = outputDropouts_.load(std::memory_order_relaxed),
-          .worstCallbackMs = worstCallbackMs_.load(std::memory_order_relaxed)};
+          .worstCallbackMs = worstCallbackMs_.load(std::memory_order_relaxed),
+          .load = stream_ ? Pa_GetStreamCpuLoad(stream_) : 0.0};
 }
 
 void AudioIO::resetStats() {

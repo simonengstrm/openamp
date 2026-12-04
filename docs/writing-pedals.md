@@ -1,8 +1,9 @@
 # Writing pedals
 
 A pedal is a text file ending in `.pedal` in the `pedals` folder. While the app
-is running, a new file adds a pedal to the board, saving one updates its pedal,
-and deleting one removes it. New pedals start switched off.
+is running, a new file shows up in the pedal library under "Yours", from where you
+drag it onto the board. Saving the file updates every copy on the board. Deleting
+it takes it out of the library, but copies on the board keep playing.
 
 If a file has a mistake, the window shows the line and what is wrong, and the last
 version that worked keeps playing.

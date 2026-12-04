@@ -21,8 +21,11 @@ float toValue(const KnobSpec& spec, float position) {
 
 }  // namespace
 
-Pedal::Pedal(std::string name, std::vector<KnobSpec> specs)
-    : name_(std::move(name)), specs_(std::move(specs)), knobs_(specs_.size()) {
+Pedal::Pedal(std::string type, std::string name, std::vector<KnobSpec> specs)
+    : type_(std::move(type)),
+      name_(std::move(name)),
+      specs_(std::move(specs)),
+      knobs_(specs_.size()) {
   for (std::size_t i = 0; i < specs_.size(); i++) setKnob(i, specs_[i].initial);
 }
 

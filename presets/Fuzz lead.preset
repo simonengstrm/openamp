@@ -1,0 +1,16 @@
+volume 0
+
+pedal on builtin:Gate
+  threshold -50
+  release 100
+
+pedal on script:fuzz
+  gain 42
+  bias 0.3
+  tone 2800
+  level -18
+
+pedal on builtin:Delay
+  time 420
+  feedback 0.35
+  mix 0.25
