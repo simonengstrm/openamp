@@ -13,7 +13,6 @@
 #include <format>
 #include <fstream>
 #include <numbers>
-#include <print>
 #include <random>
 #include <span>
 #include <string>
@@ -27,6 +26,7 @@
 #include "engine/decibel.h"
 #include "engine/oversampler.h"
 #include "engine/pedals.h"
+#include "text/print.h"
 
 namespace {
 
@@ -36,7 +36,7 @@ int failures = 0;
 #define CHECK(condition)                                          \
   do {                                                            \
     if (!(condition)) {                                           \
-      std::println("  FAILED line {}: {}", __LINE__, #condition); \
+      amp::println("  FAILED line {}: {}", __LINE__, #condition); \
       failures++;                                                 \
     }                                                             \
   } while (false)
@@ -129,7 +129,7 @@ void oversamplingHardlyDelays() {
     moment += i * y;
   }
   const double ms = 1000.0 * moment / sum / sampleRate;
-  std::println("  {:.3f} ms", ms);
+  amp::println("  {:.3f} ms", ms);
   CHECK(ms > 0.0 && ms < 0.2);
 }
 
@@ -162,7 +162,7 @@ void highNotesStayClean() {
   const double normal = ampWith(7.0f, 4.0f);
   const double extreme = ampWith(10.0f, 10.0f);
   const double driveAliasing = aliasingDb(drive);
-  std::println("  aliasing: amp {:.0f} dB, everything at full {:.0f} dB, drive {:.0f} dB", normal,
+  amp::println("  aliasing: amp {:.0f} dB, everything at full {:.0f} dB, drive {:.0f} dB", normal,
                extreme, driveAliasing);
   CHECK(normal < -55.0);
   CHECK(extreme < -40.0);
@@ -183,7 +183,7 @@ void gainGoesFromCleanToDistorted() {
   double before = -200.0;
   for (const float gain : {0.0f, 2.0f, 4.0f, 6.0f, 8.0f, 10.0f}) {
     const double loud = distortionDb(gain, 0.3f);
-    std::println("  gain {:>2.0f}: overtones {:>6.1f} dB played hard, {:>6.1f} dB softly", gain,
+    amp::println("  gain {:>2.0f}: overtones {:>6.1f} dB played hard, {:>6.1f} dB softly", gain,
                  loud, distortionDb(gain, 0.03f));
     CHECK(loud > before - 3.0);
     before = loud;
@@ -199,7 +199,7 @@ void loudnessStaysInReach() {
     amplifier.setKnob(amp::Amp::gain, gain);
     switchOn(amplifier);
     const auto output = through(amplifier, chord({110.0, 164.8, 220.0}, 0.35f, 96000));
-    std::println("  gain {:>2.0f}: {:.1f} dB rms, {:.1f} dB peak", gain, rmsDb(output),
+    amp::println("  gain {:>2.0f}: {:.1f} dB rms, {:.1f} dB peak", gain, rmsDb(output),
                  amp::gainToDb(peak(output)));
     quietest = std::min(quietest, rmsDb(output));
     loudest = std::max(loudest, rmsDb(output));
@@ -282,7 +282,7 @@ void cabinetsSoundLikeCabinets() {
                            7000.0, 10000.0}) {
       line += std::format(" {:>4.0f}", responseDb(taps, f));
     }
-    std::println("  {:<12} {} ({} taps)", model.name, line, taps.size());
+    amp::println("  {:<12} {} ({} taps)", model.name, line, taps.size());
     CHECK(responseDb(taps, 10000.0) < responseDb(taps, 1000.0) - 24.0);
     CHECK(responseDb(taps, 40.0) < responseDb(taps, 120.0) - 8.0);
     CHECK(responseDb(taps, 2500.0) > responseDb(taps, 500.0));
@@ -478,7 +478,7 @@ void isFastEnough() {
     through(pedal, input);
     const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - begin;
     const double load = elapsed.count() * rate / static_cast<double>(input.size());
-    std::println("  {:<16} {:>6.0f} Hz: {:.2f}% of real time", name, rate, 100.0 * load);
+    amp::println("  {:<16} {:>6.0f} Hz: {:.2f}% of real time", name, rate, 100.0 * load);
     CHECK(load < (rate > 100000.0 ? 0.5 : 0.15));
   };
   amp::ImpulseResponse longest{sampleRate, std::vector<float>(20000)};
@@ -496,7 +496,7 @@ void isFastEnough() {
 
 int main() {
   const auto test = [](const char* name, void (*body)()) {
-    std::println("{}", name);
+    amp::println("{}", name);
     body();
   };
   test("oversampling is transparent", oversamplingIsTransparent);
@@ -516,9 +516,9 @@ int main() {
   std::filesystem::remove_all(std::filesystem::temp_directory_path() / "amp_amp_test");
 
   if (failures) {
-    std::println("\n{} check(s) failed", failures);
+    amp::println("\n{} check(s) failed", failures);
     return EXIT_FAILURE;
   }
-  std::println("\nall passed");
+  amp::println("\nall passed");
   return EXIT_SUCCESS;
 }

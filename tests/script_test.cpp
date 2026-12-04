@@ -14,7 +14,6 @@
 #include <iterator>
 #include <memory>
 #include <numbers>
-#include <print>
 #include <random>
 #include <string>
 #include <string_view>
@@ -25,6 +24,7 @@
 #include "script/program.h"
 #include "script/script_folder.h"
 #include "script/script_pedal.h"
+#include "text/print.h"
 
 namespace {
 
@@ -34,7 +34,7 @@ constexpr double sampleRate = 48000.0;
 int failures = 0;
 
 void fail(int line, const std::string& message) {
-  std::println("  FAILED line {}: {}", line, message);
+  amp::println("  FAILED line {}: {}", line, message);
   failures++;
 }
 #define CHECK(condition) \
@@ -335,7 +335,7 @@ void survivesGarbage(const std::vector<std::string>& examples) {
     } catch (const amp::script::Error&) {
     }
   }
-  std::println("  {} of 3000 damaged scripts still compiled", compiled);
+  amp::println("  {} of 3000 damaged scripts still compiled", compiled);
 }
 
 void isFastEnough() {
@@ -346,7 +346,7 @@ void isFastEnough() {
   const auto begin = std::chrono::steady_clock::now();
   pedal->process(samples.data(), samples.size());
   const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - begin;
-  std::println("  the heaviest script allowed: {:.1f}% of real time", 100.0 * elapsed.count());
+  amp::println("  the heaviest script allowed: {:.1f}% of real time", 100.0 * elapsed.count());
   CHECK(elapsed.count() < 0.5);
 }
 
@@ -494,7 +494,7 @@ std::vector<std::string> readExamples(const std::filesystem::path& folder) {
         peak = std::max(peak, std::abs(output[i]));
         difference = std::max<double>(difference, std::abs(output[i] - note[i]));
       }
-      std::println("  {:<16} cost {:>4}, peaks at {:>5.1f} dB", name,
+      amp::println("  {:<16} cost {:>4}, peaks at {:>5.1f} dB", name,
                    amp::script::compile(examples.back(), sampleRate).cost, amp::gainToDb(peak));
       CHECK(!pedal->hasFailed());
       CHECK(peak > 0.05f && peak < 1.0f);
@@ -510,11 +510,11 @@ std::vector<std::string> readExamples(const std::filesystem::path& folder) {
 
 int main(int argc, char* argv[]) {
   if (argc != 2) {
-    std::println(stderr, "usage: script_test <folder with the example pedals>");
+    amp::println(stderr, "usage: script_test <folder with the example pedals>");
     return EXIT_FAILURE;
   }
   const auto test = [](const char* name, auto&& body) {
-    std::println("{}", name);
+    amp::println("{}", name);
     try {
       body();
     } catch (const amp::script::Error& error) {
@@ -539,9 +539,9 @@ int main(int argc, char* argv[]) {
   if (!examples.empty()) test("survives garbage", [&] { survivesGarbage(examples); });
 
   if (failures) {
-    std::println("\n{} check(s) failed", failures);
+    amp::println("\n{} check(s) failed", failures);
     return EXIT_FAILURE;
   }
-  std::println("\nall passed");
+  amp::println("\nall passed");
   return EXIT_SUCCESS;
 }

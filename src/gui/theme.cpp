@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <filesystem>
+#include <initializer_list>
 #include <system_error>
 
 #include "imgui_internal.h"  // for the gradients
@@ -13,11 +14,40 @@ namespace {
 
 Fonts loaded;
 
-ImFont* load(const char* file, float size) {
-  std::error_code error;
-  const std::filesystem::path path = std::filesystem::path("C:/Windows/Fonts") / file;
-  if (!std::filesystem::exists(path, error)) return nullptr;
-  return ImGui::GetIO().Fonts->AddFontFromFileTTF(path.string().c_str(), size);
+// Every system has fonts of its own, and every Linux keeps them somewhere else.
+constexpr std::initializer_list<const char*> plainFonts = {
+    "C:/Windows/Fonts/segoeui.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/google-noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",
+};
+constexpr std::initializer_list<const char*> boldFonts = {
+    "C:/Windows/Fonts/seguisb.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/google-noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+};
+constexpr std::initializer_list<const char*> displayFonts = {
+    "C:/Windows/Fonts/bahnschrift.ttf",
+    "/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf",
+};
+
+// The first one that is there.
+ImFont* load(std::initializer_list<const char*> files, float size) {
+  for (const char* file : files) {
+    std::error_code error;
+    if (!std::filesystem::exists(file, error)) continue;
+    if (ImFont* font = ImGui::GetIO().Fonts->AddFontFromFileTTF(file, size)) return font;
+  }
+  return nullptr;
 }
 
 ImVec4 rgba(ImU32 color) { return ImGui::ColorConvertU32ToFloat4(color); }
@@ -37,9 +67,11 @@ void drawShaded(float top, float bottom, ImU32 topColor, ImU32 bottomColor, Draw
 const Fonts& fonts() { return loaded; }
 
 void apply() {
-  // rlImGui has already added its own font, which stays the default otherwise.
-  if (ImFont* plain = load("segoeui.ttf", 18.0f)) ImGui::GetIO().FontDefault = plain;
-  loaded = {.display = load("bahnschrift.ttf", 20.0f), .bold = load("seguisb.ttf", 18.0f)};
+  ImFont* plain = load(plainFonts, 18.0f);
+  // The one that comes with ImGui looks fine at any size.
+  if (!plain) plain = ImGui::GetIO().Fonts->AddFontDefaultVector();
+  ImGui::GetIO().FontDefault = plain;
+  loaded = {.display = load(displayFonts, 20.0f), .bold = load(boldFonts, 18.0f)};
 
   ImGui::StyleColorsDark();
   ImGuiStyle& style = ImGui::GetStyle();

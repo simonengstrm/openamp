@@ -54,7 +54,7 @@ void PedalChain::remove(std::size_t slot) {
 void PedalChain::set(std::vector<PedalPtr> pedals) {
   if (sampleRate_ > 0.0) {
     for (const PedalPtr& pedal : pedals) {
-      if (!std::ranges::contains(pedals_, pedal)) pedal->prepare(sampleRate_);
+      if (std::ranges::find(pedals_, pedal) == pedals_.end()) pedal->prepare(sampleRate_);
     }
   }
   pedals_ = std::move(pedals);

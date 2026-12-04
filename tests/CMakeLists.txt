@@ -27,3 +27,7 @@ add_executable(looper_test looper_test.cpp)
 target_link_libraries(looper_test PRIVATE amp_engine amp_warnings)
 
 add_test(NAME looper COMMAND looper_test)
+
+# Not among the others because it opens a window.
+add_executable(window_test window_test.cpp)
+target_link_libraries(window_test PRIVATE amp_gui amp_warnings)

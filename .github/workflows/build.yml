@@ -1,0 +1,118 @@
+name: build
+
+# Every push is built and tested on all three systems. A tag like v0.1.0 also publishes
+# the packages as a release, with its part of CHANGELOG.md as the description.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            # No extra runtime to install for whoever downloads it.
+            options: -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DUSE_MSVC_RUNTIME_LIBRARY_DLL=OFF
+          - name: linux-x64
+            os: ubuntu-24.04
+            options: -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc" -DPA_USE_JACK=OFF -DPA_USE_PULSEAUDIO=OFF
+          - name: macos
+            os: macos-latest
+            options: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.3 -DPA_USE_JACK=OFF
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 libasound2-dev libgl1-mesa-dev libx11-dev libxcursor-dev \
+            libxi-dev libxinerama-dev libxrandr-dev xvfb fonts-dejavu-core
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo ${{ matrix.options }}
+
+      - name: Build
+        run: |
+          cmake --build build --config RelWithDebInfo --parallel 4
+
+      - name: Test
+        run: |
+          ctest --test-dir build -C RelWithDebInfo --output-on-failure
+
+      - name: Package
+        run: |
+          name="amp-playground-${{ matrix.name }}"
+          cmake --install build --config RelWithDebInfo --component app --prefix "dist/$name"
+          cd dist
+          case "$RUNNER_OS" in
+            Windows) cmake -E tar cf "$name.zip" --format=zip "$name" ;;
+            Linux) tar czf "$name.tar.gz" "$name" ;;
+            # Not signed by a registered developer, but Apple Silicon wants some signature.
+            macOS)
+              codesign --force --sign - "$name/Amp Playground.app"
+              ditto -c -k --keepParent "$name" "$name.zip" ;;
+          esac
+
+      - name: Start the package
+        run: |
+          app="dist/amp-playground-${{ matrix.name }}"
+          case "$RUNNER_OS" in
+            macOS) app="$app/Amp Playground.app/Contents/MacOS" ;;
+          esac
+          "$app/amp_playground" --version
+          "$app/amp_playground" --list
+
+      # These computers have no graphics card. Linux and macOS can draw without one, but on
+      # macOS GLFW has to be told to accept that. Not before the package is done.
+      - name: Open the window
+        if: runner.os != 'Windows'
+        run: |
+          screen=()
+          if [ "$RUNNER_OS" = Linux ]; then
+            screen=(xvfb-run -a -s "-screen 0 1600x1000x24")
+          else
+            sed -i '' 's/ADD_ATTRIB(NSOpenGLPFAAccelerated);//' \
+              build/_deps/raylib-src/src/external/glfw/src/nsgl_context.m
+            cmake --build build --target window_test --parallel 4
+          fi
+          "${screen[@]}" build/window_test pedals presets window.png
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          awk -v title="## ${TAG#v}" '$0 == title {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          test -s notes.md
+          gh release create "$TAG" packages/* --title "Amp Playground ${TAG#v}" --notes-file notes.md --verify-tag

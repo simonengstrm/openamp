@@ -4,13 +4,13 @@
 #include <cmath>
 #include <cstdlib>
 #include <numbers>
-#include <print>
 #include <random>
 #include <span>
 #include <vector>
 
 #include "engine/engine.h"
 #include "tuner/tuner.h"
+#include "text/print.h"
 
 namespace {
 
@@ -19,7 +19,7 @@ int failures = 0;
 #define CHECK(condition)                                             \
   do {                                                               \
     if (!(condition)) {                                              \
-      std::println("  FAILED line {}: {}", __LINE__, #condition);    \
+      amp::println("  FAILED line {}: {}", __LINE__, #condition);    \
       failures++;                                                    \
     }                                                                \
   } while (false)
@@ -98,7 +98,7 @@ void everyStringOfEveryTuning() {
       }
     }
   }
-  std::println("  off by at most {:.2f} cents", worst);
+  amp::println("  off by at most {:.2f} cents", worst);
   CHECK(worst < 1.0);
 }
 
@@ -108,7 +108,7 @@ void difficultStrings() {
     for (const amp::Note& note : amp::findTuning("7-string drop A").strings) {
       worst = std::max(worst, error(note.number, how));
     }
-    std::println("  {}: off by at most {:.2f} cents", what, worst);
+    amp::println("  {}: off by at most {:.2f} cents", what, worst);
     CHECK(worst < 2.0);
   };
   check("weak lowest partial", {.fundamental = 0.15});
@@ -208,7 +208,7 @@ void hearsTheGuitarEvenWhenMuted() {
 
 int main() {
   const auto test = [](const char* name, void (*body)()) {
-    std::println("{}", name);
+    amp::println("{}", name);
     body();
   };
   test("notes have the right pitch", notesHaveTheRightPitch);
@@ -223,9 +223,9 @@ int main() {
   test("hears the guitar even when muted", hearsTheGuitarEvenWhenMuted);
 
   if (failures) {
-    std::println("\n{} check(s) failed", failures);
+    amp::println("\n{} check(s) failed", failures);
     return EXIT_FAILURE;
   }
-  std::println("\nall passed");
+  amp::println("\nall passed");
   return EXIT_SUCCESS;
 }

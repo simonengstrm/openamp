@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build configuration")
 endif()
 
-project(amp_playground LANGUAGES C CXX)
+project(amp_playground VERSION 0.1.0 LANGUAGES C CXX)
 
 # GLFW, bundled with raylib, still asks for a CMake older than 4.x accepts.
 if(NOT CMAKE_POLICY_VERSION_MINIMUM)
@@ -66,6 +66,7 @@ add_library(imgui STATIC
 )
 target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${rlimgui_SOURCE_DIR})
 target_link_libraries(imgui PUBLIC raylib)
+target_compile_definitions(imgui PRIVATE NO_FONT_AWESOME)
 
 # ---------------------------------------------------------------------------
 # Our own targets
@@ -73,6 +74,8 @@ target_link_libraries(imgui PUBLIC raylib)
 add_library(amp_warnings INTERFACE)
 if(MSVC)
     target_compile_options(amp_warnings INTERFACE /W4 /permissive- /utf-8)
+    # It recommends functions that only exist on Windows.
+    target_compile_definitions(amp_warnings INTERFACE _CRT_SECURE_NO_WARNINGS)
 else()
     target_compile_options(amp_warnings INTERFACE -Wall -Wextra -Wpedantic)
 endif()
@@ -87,3 +90,32 @@ enable_testing()
 
 add_subdirectory(src)
 add_subdirectory(tests)
+
+# ---------------------------------------------------------------------------
+# What is in a release: cmake --install build --component app --prefix <folder>
+# ---------------------------------------------------------------------------
+if(APPLE)
+    set(app_dir "Amp Playground.app/Contents/MacOS")
+    set(examples_dir "Amp Playground.app/Contents/Resources")
+    configure_file(packaging/Info.plist.in Info.plist @ONLY)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/Info.plist
+        DESTINATION "Amp Playground.app/Contents" COMPONENT app)
+else()
+    set(app_dir .)
+    set(examples_dir .)
+endif()
+install(TARGETS amp_playground RUNTIME DESTINATION ${app_dir} COMPONENT app)
+install(DIRECTORY pedals DESTINATION ${examples_dir} COMPONENT app FILES_MATCHING PATTERN "*.pedal")
+install(DIRECTORY presets DESTINATION ${examples_dir} COMPONENT app FILES_MATCHING PATTERN "*.preset")
+install(FILES README.md DESTINATION . COMPONENT app)
+install(DIRECTORY docs DESTINATION . COMPONENT app)
+install(FILES ${portaudio_SOURCE_DIR}/LICENSE.txt
+    DESTINATION licenses RENAME portaudio.txt COMPONENT app)
+install(FILES ${raylib_SOURCE_DIR}/LICENSE
+    DESTINATION licenses RENAME raylib.txt COMPONENT app)
+install(FILES ${raylib_SOURCE_DIR}/src/external/glfw/LICENSE.md
+    DESTINATION licenses RENAME glfw.txt COMPONENT app)
+install(FILES ${imgui_SOURCE_DIR}/LICENSE.txt
+    DESTINATION licenses RENAME imgui.txt COMPONENT app)
+install(FILES ${rlimgui_SOURCE_DIR}/LICENSE
+    DESTINATION licenses RENAME rlimgui.txt COMPONENT app)

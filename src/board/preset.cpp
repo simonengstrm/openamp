@@ -1,12 +1,13 @@
 #include "preset.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cmath>
 #include <format>
 #include <memory>
 #include <optional>
 #include <ranges>
+
+#include "text/parse_number.h"
 
 namespace amp {
 
@@ -23,11 +24,9 @@ std::string_view trimmed(std::string_view text) {
 }
 
 std::optional<float> number(std::string_view text) {
-  float value = 0.0f;
-  const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
-  // from_chars also reads "nan" and "inf".
-  if (error != std::errc{} || end != text.data() + text.size() || !std::isfinite(value)) return {};
-  return value;
+  const auto value = parseNumber(text);
+  if (!value || !std::isfinite(static_cast<float>(*value))) return std::nullopt;
+  return static_cast<float>(*value);
 }
 
 }  // namespace

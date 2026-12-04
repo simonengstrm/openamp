@@ -1,10 +1,10 @@
 #include <algorithm>
-#include <charconv>
 #include <format>
 #include <initializer_list>
 #include <map>
 
 #include "syntax.h"
+#include "text/parse_number.h"
 
 namespace amp::script {
 
@@ -87,14 +87,20 @@ std::vector<Token> tokenize(std::string_view source) {
     } else if (c == '#') {
       while (at < source.size() && peek() != '\n') at++;
     } else if (isDigit(c) || (c == '.' && isDigit(peek(1)))) {
-      double value = 0.0;
-      const char* begin = source.data() + at;
-      const auto [end, error] = std::from_chars(begin, source.data() + source.size(), value);
-      at += static_cast<std::size_t>(end - begin);
-      if (error != std::errc{} || isNameStart(peek()) || isDigit(peek())) {
+      const std::size_t begin = at;
+      while (isDigit(peek())) at++;
+      if (peek() == '.') at++;
+      while (isDigit(peek())) at++;
+      const std::size_t sign = peek(1) == '+' || peek(1) == '-' ? 1 : 0;
+      if ((peek() == 'e' || peek() == 'E') && isDigit(peek(1 + sign))) {
+        at += 1 + sign;
+        while (isDigit(peek())) at++;
+      }
+      const auto value = parseNumber(source.substr(begin, at - begin));
+      if (!value || isNameStart(peek()) || isDigit(peek())) {
         throw Error(line, "this number isn't written correctly");
       }
-      add(Token::Kind::number, {}, value);
+      add(Token::Kind::number, {}, *value);
     } else if (isNameStart(c)) {
       const std::size_t begin = at;
       while (isNameStart(peek()) || isDigit(peek())) at++;

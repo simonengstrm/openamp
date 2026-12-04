@@ -9,7 +9,6 @@
 #include <new>
 #include <numbers>
 #include <optional>
-#include <print>
 #include <random>
 #include <string_view>
 #include <vector>
@@ -20,6 +19,7 @@
 #include "engine/engine.h"
 #include "engine/latency_probe.h"
 #include "engine/pedals.h"
+#include "text/print.h"
 
 // Counts heap use, to prove that the audio path makes none.
 static std::size_t heapCalls = 0;
@@ -43,7 +43,7 @@ int failures = 0;
 #define CHECK(condition)                                             \
   do {                                                               \
     if (!(condition)) {                                              \
-      std::println("  FAILED line {}: {}", __LINE__, #condition);    \
+      amp::println("  FAILED line {}: {}", __LINE__, #condition);    \
       failures++;                                                    \
     }                                                                \
   } while (false)
@@ -388,7 +388,7 @@ void isFastEnough() {
   run(engine, input);
   const std::chrono::duration<double> elapsed = std::chrono::steady_clock::now() - begin;
   const double load = elapsed.count() / (static_cast<double>(input.size()) / sampleRate);
-  std::println("  all pedals on: {:.2f}% of real time", 100.0 * load);
+  amp::println("  all pedals on: {:.2f}% of real time", 100.0 * load);
   CHECK(load < 0.25);
 }
 
@@ -433,7 +433,7 @@ void probeReportsAMissingCable() {
 
 int main() {
   const auto test = [](const char* name, void (*body)()) {
-    std::println("{}", name);
+    amp::println("{}", name);
     body();
   };
   test("starts muted", startsMuted);
@@ -458,9 +458,9 @@ int main() {
   test("probe reports a missing cable", probeReportsAMissingCable);
 
   if (failures) {
-    std::println("\n{} check(s) failed", failures);
+    amp::println("\n{} check(s) failed", failures);
     return EXIT_FAILURE;
   }
-  std::println("\nall passed");
+  amp::println("\nall passed");
   return EXIT_SUCCESS;
 }

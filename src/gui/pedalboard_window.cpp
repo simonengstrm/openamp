@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <format>
+#include <stdexcept>
 #include <utility>
 
 #include "gui/looper_controls.h"
@@ -41,6 +42,7 @@ PedalboardWindow::PedalboardWindow(Engine& engine, script::ScriptFolder& scripts
   SetTraceLogLevel(LOG_WARNING);
   SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT | FLAG_MSAA_4X_HINT);
   InitWindow(1280, 760, "Amp Playground");
+  if (!IsWindowReady()) throw std::runtime_error("The window needs a computer with OpenGL 3.3.");
   const int monitor = GetCurrentMonitor();
   // Enough for two rows of pedals.
   SetWindowSize(std::min(1600, GetMonitorWidth(monitor) - 80),

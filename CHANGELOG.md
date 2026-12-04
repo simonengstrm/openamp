@@ -1,0 +1,38 @@
+# Changelog
+
+## 0.1.0
+
+The first release, for Windows, Linux and macOS. Plug a guitar into an audio interface and
+play through a board of pedals, including ones you write yourself in a small Python-style
+language.
+
+- **Pedals:** gate, drive, filter, delay, a tube amp, speaker cabinets (also from WAV
+  impulse responses), and a looper with four tracks
+- **Pedals written in the app's own language**, to use and to take apart: auto wah, chorus,
+  echo, fuzz, phaser, reverb and tremolo. Save a change and you hear it while playing.
+- **Presets**, ten of them to begin with
+- **A tuner** with 19 tunings for guitar, bass and ukulele
+
+### Which file
+
+| system | file | needs |
+| --- | --- | --- |
+| Windows | `amp-playground-windows-x64.zip` | Windows 10 or 11 |
+| Linux | `amp-playground-linux-x64.tar.gz` | Ubuntu 24.04 or something as new (glibc 2.38) |
+| macOS | `amp-playground-macos.zip` | macOS 13.3 or newer, Apple Silicon or Intel |
+
+Unpack it and start `amp_playground`, or Amp Playground on a Mac. It uses the default
+input and output and starts muted: press space to hear yourself, with headphones on. The
+README in the package tells how to choose another device and how to use everything.
+
+### Good to know
+
+- **Windows:** this package has no ASIO support, because Steinberg's license doesn't let us
+  hand it out just like that. Without it there is a delay of about 45 ms, which is too much
+  for playing seriously. Build it yourself with `-DPA_USE_ASIO=ON` to get below 10 ms; the
+  README has the two commands.
+- **macOS:** the app isn't signed by a registered developer. The first time, macOS refuses
+  to open it. Go to System Settings, Privacy & Security, and click "Open Anyway". It then
+  asks for the microphone, which is how it calls every audio input.
+- **Linux and macOS** are new. The app is built and tested automatically on both, but nobody
+  has played a guitar through it there yet. Please report what you find.

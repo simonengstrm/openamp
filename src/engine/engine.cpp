@@ -8,6 +8,9 @@
 #if defined(_M_X64) || defined(__SSE2__)
 #include <xmmintrin.h>
 #define AMP_HAS_SSE 1
+#elif defined(__aarch64__)
+#include <cstdint>
+#define AMP_HAS_FPCR 1
 #endif
 
 namespace amp {
@@ -24,6 +27,15 @@ class ScopedFlushDenormals {
 
  private:
   unsigned saved_;
+#elif defined(AMP_HAS_FPCR)
+  ScopedFlushDenormals() {
+    asm volatile("mrs %0, fpcr" : "=r"(saved_));
+    asm volatile("msr fpcr, %0" : : "r"(saved_ | (std::uint64_t{1} << 24)));
+  }
+  ~ScopedFlushDenormals() { asm volatile("msr fpcr, %0" : : "r"(saved_)); }
+
+ private:
+  std::uint64_t saved_;
 #else
   ScopedFlushDenormals() {}
 #endif

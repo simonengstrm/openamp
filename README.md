@@ -20,11 +20,32 @@ hear the difference while playing. See
 Gate, drive, filter, delay, a tube amp, speaker cabinets and a looper are built in. Cabinets
 can also be loaded from WAV files (impulse responses).
 
+## Getting it
+
+Packages for Windows, Linux and macOS are on the
+[releases page](https://github.com/simonengstrm/openamp/releases). Unpack one and start
+`amp_playground`, or Amp Playground on a Mac. On Windows you will want to
+[build it yourself](#latency) with ASIO, because without it the sound comes too late to
+play well.
+
+macOS refuses to open the app the first time, because it isn't signed by a registered
+developer. Go to System Settings, Privacy & Security, and click "Open Anyway". Then allow
+it to use the microphone, which is how macOS calls every audio input. If the input meter
+stays silent after that, start the app again.
+
 ## Building
 
-Requires CMake 3.24+, Git, and a C++23 compiler with `<print>` (Visual Studio
-2022, GCC 14, Clang 18). PortAudio, raylib, Dear ImGui and
-rlImGui are fetched at configure time.
+Requires CMake 3.24+, Git, and a C++23 compiler: Visual Studio 2022, GCC 14, or Xcode 16.
+PortAudio, raylib, Dear ImGui and rlImGui are fetched at configure time. Linux also needs
+a few libraries, which on Ubuntu 24.04 are
+
+```sh
+sudo apt install g++-14 cmake git libasound2-dev libgl1-mesa-dev libx11-dev \
+  libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev
+export CXX=g++-14 CC=gcc-14
+```
+
+Then, on any system:
 
 ```sh
 cmake -B build
@@ -43,7 +64,10 @@ To use checkouts you already have instead of downloading, add
 ./build/amp_playground --device focusrite
 ```
 
-With Focusrite's driver installed, a Scarlett is listed as "Focusrite USB ASIO"
+On Windows the first line is `build\amp_playground --list`. To give options to the Mac
+app, type `open -a "Amp Playground" --args --device scarlett`.
+
+With Focusrite's driver installed on Windows, a Scarlett is listed as "Focusrite USB ASIO"
 or "Focusrite USB Audio", so `scarlett` finds nothing.
 
 It starts muted, because a microphone passed straight to speakers howls. Press
@@ -76,8 +100,9 @@ and right-click to reset it. All of that works for sliders as well.
 | Cabinet | the speaker and the microphone in front of it | see below |
 | Looper | records what you play and repeats it, on four tracks | see below |
 
-Your own pedals come from the folder `pedals` where you start the app, or the one
-given with `--pedals`.
+Your own pedals come from the folder `pedals` where you start the app, or else next to
+it. `--pedals` chooses another. The same goes for `presets` and `cabinets` below. The Mac
+app keeps all three in `Music/Amp Playground` in your home folder.
 
 ### Tuner
 
@@ -166,7 +191,8 @@ interface to its input with a cable and run
 ./build/amp_playground --device focusrite --measure
 ```
 
-On Windows this needs **ASIO**: install the interface maker's driver and
+Linux and macOS need no extra driver, but nobody has measured them yet. On Windows this needs
+**ASIO**: install the interface maker's driver and
 configure with
 
 ```sh
@@ -195,6 +221,7 @@ polling, with large host buffers. On a wireless headset it also fails to open.
 
 - `src/engine/` turns samples into samples. It knows nothing about devices or
   UI, so tests and offline rendering run the code a live guitar does.
+- `src/text/` has two small things that not every standard library can do yet.
 - `src/audio/` is the PortAudio layer: device selection and one full-duplex
   stream.
 - `src/script/` is the effect language: `parser.cpp` turns text into a tree,
@@ -210,7 +237,10 @@ polling, with large host buffers. On a wireless headset it also fails to open.
   `theme.cpp` the colors and fonts.
 - `src/main.cpp` reads the options and connects the rest.
 - `tests/` runs the engine, the amp, the language, presets, the looper and the
-  tuner offline, examples included.
+  tuner offline, examples included. `window_test` opens the window as well, so it only runs when asked.
+- `.github/workflows/build.yml` builds and tests all of it on Windows, Linux and macOS.
+  Pushing a tag such as `v0.1.0` publishes the packages, with the part of `CHANGELOG.md`
+  for that version.
 
 Code on the audio thread must not allocate, lock or do I/O. At 64 frames and
 48 kHz it has 1.3 ms per buffer, and being late once is an audible click.

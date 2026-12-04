@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <numbers>
-#include <print>
 #include <vector>
 
 #include "board/pedal_library.h"
@@ -13,6 +12,7 @@
 #include "board/session.h"
 #include "engine/engine.h"
 #include "engine/looper.h"
+#include "text/print.h"
 
 namespace {
 
@@ -25,7 +25,7 @@ int failures = 0;
 #define CHECK(condition)                                          \
   do {                                                            \
     if (!(condition)) {                                           \
-      std::println("  FAILED line {}: {}", __LINE__, #condition); \
+      amp::println("  FAILED line {}: {}", __LINE__, #condition); \
       failures++;                                                 \
     }                                                             \
   } while (false)
@@ -329,7 +329,7 @@ void survivesAnotherPreset() {
 
 int main() {
   const auto test = [](const char* name, void (*body)()) {
-    std::println("{}", name);
+    amp::println("{}", name);
     body();
   };
   test("repeats exactly", repeatsExactly);
@@ -345,9 +345,9 @@ int main() {
   test("survives another preset", survivesAnotherPreset);
 
   if (failures) {
-    std::println("\n{} check(s) failed", failures);
+    amp::println("\n{} check(s) failed", failures);
     return EXIT_FAILURE;
   }
-  std::println("\nall passed");
+  amp::println("\nall passed");
   return EXIT_SUCCESS;
 }

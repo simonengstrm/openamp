@@ -1,3 +1,5 @@
+#include <raylib.h>
+
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -7,7 +9,7 @@
 #include <format>
 #include <iostream>
 #include <optional>
-#include <print>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -15,14 +17,18 @@
 #include <vector>
 
 #include "audio/audio_io.h"
+#include "board/home_folder.h"
 #include "board/pedal_library.h"
 #include "board/preset_folder.h"
 #include "board/session.h"
 #include "cabinet/cabinet_folder.h"
 #include "engine/engine.h"
 #include "engine/latency_probe.h"
+#include "gui/message_window.h"
 #include "gui/pedalboard_window.h"
 #include "script/script_folder.h"
+#include "text/parse_number.h"
+#include "text/print.h"
 
 namespace {
 
@@ -36,7 +42,8 @@ constexpr std::string_view usage = R"(Usage: amp_playground [options]
   --device <name>     use this device for both input and output
   --in <name>         input device
   --out <name>        output device
-  --api <name>        audio API: asio, wasapi, directsound, mme, wdm
+  --api <name>        audio API: asio, wasapi, directsound, mme, wdm on Windows,
+                      alsa or jack on Linux, core audio on a Mac
   --channel <n>       input channel, counting from 1
                       (default: 2 if the device has it, else 1)
   --buffer <frames>   buffer size (default: 64)
@@ -44,24 +51,28 @@ constexpr std::string_view usage = R"(Usage: amp_playground [options]
   --pedals <folder>   where your .pedal files are (default: pedals)
   --cabinets <folder> where your cabinets are, as WAV files (default: cabinets)
   --presets <folder>  where presets are saved (default: presets)
+                      The defaults are looked for here, then next to the app. The
+                      Mac app keeps them in Music/Amp Playground.
   --exclusive         take sole control of the device (WASAPI only); other
                       programs go silent meanwhile
+  --version           print the version and exit
 
 Names are matched anywhere in the device name, ignoring case.
 )";
 
 struct Options {
   amp::StreamConfig stream;
-  std::filesystem::path pedals = "pedals";
-  std::filesystem::path cabinets = "cabinets";
-  std::filesystem::path presets = "presets";
+  std::filesystem::path pedals = {};  // empty for the default, like the next two
+  std::filesystem::path cabinets = {};
+  std::filesystem::path presets = {};
   bool list = false;
   bool measure = false;
   bool help = false;
+  bool version = false;
 };
 
 template <typename T>
-std::optional<T> parseNumber(std::string_view text) {
+std::optional<T> parseInteger(std::string_view text) {
   T value{};
   const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
   if (error != std::errc{} || end != text.data() + text.size()) return std::nullopt;
@@ -80,6 +91,8 @@ std::expected<Options, std::string> parseOptions(int argc, char* argv[]) {
       options.measure = true;
     } else if (arg == "--exclusive") {
       options.stream.exclusive = true;
+    } else if (arg == "--version") {
+      options.version = true;
     } else if (arg == "--help" || arg == "-h") {
       options.help = true;
     } else {
@@ -107,17 +120,17 @@ std::expected<Options, std::string> parseOptions(int argc, char* argv[]) {
       } else if (arg == "--api") {
         options.stream.hostApiHint = value;
       } else if (arg == "--channel") {
-        const auto channel = parseNumber<int>(value);
+        const auto channel = parseInteger<int>(value);
         if (!channel || *channel < 1) return std::unexpected("--channel counts from 1");
         options.stream.inputChannel = *channel - 1;
       } else if (arg == "--buffer") {
-        const auto frames = parseNumber<unsigned>(value);
+        const auto frames = parseInteger<unsigned>(value);
         if (!frames || *frames < 16 || *frames > 4096) {
           return std::unexpected("--buffer must be 16 to 4096 frames");
         }
         options.stream.bufferFrames = *frames;
       } else {
-        const auto rate = parseNumber<double>(value);
+        const auto rate = amp::parseNumber(value);
         if (!rate || *rate < 8000.0 || *rate > 192000.0) {
           return std::unexpected("--rate must be 8000 to 192000 Hz");
         }
@@ -128,26 +141,39 @@ std::expected<Options, std::string> parseOptions(int argc, char* argv[]) {
   return options;
 }
 
+void fillInFolders(Options& options) {
+#ifdef _WIN32
+  const char* user = std::getenv("USERPROFILE");
+#else
+  const char* user = std::getenv("HOME");
+#endif
+  const std::filesystem::path home = amp::findHome(
+      "", GetApplicationDirectory(), std::filesystem::path(user ? user : "") / "Music" / "Amp Playground");
+  if (options.pedals.empty()) options.pedals = home / "pedals";
+  if (options.cabinets.empty()) options.cabinets = home / "cabinets";
+  if (options.presets.empty()) options.presets = home / "presets";
+}
+
 void printDevices(const amp::AudioIO& audio) {
   std::string hostApi;
   for (const amp::DeviceInfo& device : audio.listDevices()) {
     if (device.hostApi != hostApi) {
       hostApi = device.hostApi;
-      std::println("\n{}", hostApi);
+      amp::println("\n{}", hostApi);
     }
-    std::println("  {:>2} in {:>2} out  {:>6.0f} Hz  {}", device.inputChannels,
+    amp::println("  {:>2} in {:>2} out  {:>6.0f} Hz  {}", device.inputChannels,
                  device.outputChannels, device.defaultSampleRate, device.name);
   }
 }
 
 void printStream(const amp::StreamDescription& stream) {
-  std::println("input:   {} (channel {} of {})", stream.inputName, stream.inputChannel + 1,
+  amp::println("input:   {} (channel {} of {})", stream.inputName, stream.inputChannel + 1,
                stream.inputChannelCount);
-  std::println("output:  {}", stream.outputName);
-  std::println("stream:  {}{}, {:.0f} Hz, {} frames ({:.2f} ms)", stream.hostApi,
+  amp::println("output:  {}", stream.outputName);
+  amp::println("stream:  {}{}, {:.0f} Hz, {} frames ({:.2f} ms)", stream.hostApi,
                stream.exclusive ? " exclusive" : "", stream.sampleRate, stream.bufferFrames,
                1000.0 * stream.bufferFrames / stream.sampleRate);
-  std::println("latency: {:.1f} ms in + {:.1f} ms out = {:.1f} ms, as reported by the driver",
+  amp::println("latency: {:.1f} ms in + {:.1f} ms out = {:.1f} ms, as reported by the driver",
                1000.0 * stream.reportedInputLatency, 1000.0 * stream.reportedOutputLatency,
                1000.0 * (stream.reportedInputLatency + stream.reportedOutputLatency));
 }
@@ -159,7 +185,7 @@ int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
   amp::script::ScriptFolder scripts(options.pedals, engine.chain(), stream.sampleRate);
   scripts.scan();
   if (!scripts.exists()) {
-    std::println("No folder \"{}\" here, so only the built-in pedals are available. Create it, or "
+    amp::println("No folder \"{}\" here, so only the built-in pedals are available. Create it, or "
                  "choose another with --pedals.",
                  options.pedals.string());
   }
@@ -179,7 +205,7 @@ int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
     engine.process(in, out, frames);
   });
   if (!started) {
-    std::println(stderr, "Could not start audio: {}", started.error());
+    amp::println(stderr, "Could not start audio: {}", started.error());
     return EXIT_FAILURE;
   }
   // Drivers report dropouts while a duplex stream spins up; those say nothing
@@ -187,10 +213,14 @@ int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
   std::this_thread::sleep_for(300ms);
   audio.resetStats();
 
-  {
+  try {
     amp::PedalboardWindow window(engine, scripts, cabinets, library, presets, session, audio,
                                  stream);
     while (!window.shouldClose()) window.drawFrame();
+  } catch (const std::runtime_error& error) {
+    amp::println(stderr, "{}", error.what());
+    audio.close();
+    return EXIT_FAILURE;
   }
 
   session.store();
@@ -203,12 +233,12 @@ int runPedalboard(amp::AudioIO& audio, const amp::StreamDescription& stream,
 int runMeasurement(amp::AudioIO& audio, const amp::StreamDescription& stream) {
   constexpr int runs = 5;
 
-  std::println("\nConnect an output of the interface to input {} with a cable.",
+  amp::println("\nConnect an output of the interface to input {} with a cable.",
                stream.inputChannel + 1);
-  std::println("Turn speakers and headphones down and direct monitoring off: this plays {} short "
+  amp::println("Turn speakers and headphones down and direct monitoring off: this plays {} short "
                "bursts of noise.",
                runs);
-  std::println("Press Enter to start.");
+  amp::println("Press Enter to start.");
   std::string line;
   if (!std::getline(std::cin, line)) return EXIT_FAILURE;
 
@@ -217,7 +247,7 @@ int runMeasurement(amp::AudioIO& audio, const amp::StreamDescription& stream) {
     probe.process(in, out, frames);
   });
   if (!started) {
-    std::println(stderr, "Could not start audio: {}", started.error());
+    amp::println(stderr, "Could not start audio: {}", started.error());
     return EXIT_FAILURE;
   }
   std::this_thread::sleep_for(300ms);
@@ -230,27 +260,27 @@ int runMeasurement(amp::AudioIO& audio, const amp::StreamDescription& stream) {
       std::this_thread::sleep_for(10ms);
     }
     if (!probe.done()) {
-      std::println(stderr, "The audio stream stopped delivering samples.");
+      amp::println(stderr, "The audio stream stopped delivering samples.");
       audio.close();
       return EXIT_FAILURE;
     }
 
     if (const auto result = probe.analyze()) {
       latencies.push_back(result->frames);
-      std::println("run {}: {} frames = {:.2f} ms (match {:.0f}%)", run, result->frames,
+      amp::println("run {}: {} frames = {:.2f} ms (match {:.0f}%)", run, result->frames,
                    1000.0 * result->frames / stream.sampleRate, 100.0f * result->correlation);
     } else {
-      std::println("run {}: the burst did not come back", run);
+      amp::println("run {}: the burst did not come back", run);
     }
   }
   audio.close();
 
   if (latencies.empty()) {
-    std::println("\nNothing measured. Check the cable, the input gain and --channel.");
+    amp::println("\nNothing measured. Check the cable, the input gain and --channel.");
     return EXIT_FAILURE;
   }
   std::ranges::sort(latencies);
-  std::println("\nround trip: {:.2f} ms (median of {}, range {} to {} frames)",
+  amp::println("\nround trip: {:.2f} ms (median of {}, range {} to {} frames)",
                1000.0 * latencies[latencies.size() / 2] / stream.sampleRate, latencies.size(),
                latencies.front(), latencies.back());
   return EXIT_SUCCESS;
@@ -259,13 +289,18 @@ int runMeasurement(amp::AudioIO& audio, const amp::StreamDescription& stream) {
 }  // namespace
 
 int main(int argc, char* argv[]) {
-  const auto options = parseOptions(argc, argv);
+  auto options = parseOptions(argc, argv);
   if (!options) {
-    std::println(stderr, "{}\n\n{}", options.error(), usage);
+    amp::println(stderr, "{}\n\n{}", options.error(), usage);
     return EXIT_FAILURE;
   }
   if (options->help) {
-    std::print("{}", usage);
+    amp::print("{}", usage);
+    return EXIT_SUCCESS;
+  }
+
+  if (options->version) {
+    amp::println("Amp Playground {}", AMP_VERSION);
     return EXIT_SUCCESS;
   }
 
@@ -277,12 +312,21 @@ int main(int argc, char* argv[]) {
 
   const auto stream = audio.open(options->stream);
   if (!stream) {
-    std::println(stderr, "Could not open audio: {}\nRun with --list to see the devices.",
+    amp::println(stderr, "Could not open audio: {}\nRun with --list to see the devices.",
                  stream.error());
+    // Without options, it was probably double-clicked.
+    if (argc == 1) {
+      amp::showMessage("No sound",
+                       std::format("The audio device can't be opened: {}.\n\nPlug in an audio "
+                                   "interface and make it the default input and output, or choose "
+                                   "one with --device. The README tells how.",
+                                   stream.error()));
+    }
     return EXIT_FAILURE;
   }
   printStream(*stream);
 
+  fillInFolders(*options);
   return options->measure ? runMeasurement(audio, *stream)
                           : runPedalboard(audio, *stream, *options);
 }

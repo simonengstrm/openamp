@@ -1,6 +1,8 @@
 # Everything that turns samples into samples. Deliberately free of PortAudio and
 # any UI, so tests and offline rendering run the same code as a live guitar.
 add_library(amp_engine STATIC
+    board/home_folder.cpp
+    board/home_folder.h
     board/pedal_library.cpp
     board/pedal_library.h
     board/preset.cpp
@@ -45,6 +47,8 @@ add_library(amp_engine STATIC
     script/script_pedal.cpp
     script/script_pedal.h
     script/syntax.h
+    text/parse_number.h
+    text/print.h
     tuner/pitch_detector.cpp
     tuner/pitch_detector.h
     tuner/tuner.cpp
@@ -55,8 +59,8 @@ add_library(amp_engine STATIC
 target_include_directories(amp_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(amp_engine PRIVATE amp_warnings)
 
-add_executable(amp_playground
-    main.cpp
+# The window and the sound card. Separate from the app so that a test can open it.
+add_library(amp_gui STATIC
     audio/audio_io.cpp
     audio/audio_io.h
     gui/board_edits.cpp
@@ -69,6 +73,8 @@ add_executable(amp_playground
     gui/library_panel.h
     gui/looper_controls.cpp
     gui/looper_controls.h
+    gui/message_window.cpp
+    gui/message_window.h
     gui/pedal_card.cpp
     gui/pedal_card.h
     gui/pedalboard_window.cpp
@@ -84,4 +90,8 @@ add_executable(amp_playground
     gui/widgets.cpp
     gui/widgets.h
 )
-target_link_libraries(amp_playground PRIVATE amp_engine amp_warnings portaudio raylib imgui)
+target_link_libraries(amp_gui PUBLIC amp_engine portaudio raylib imgui PRIVATE amp_warnings)
+
+add_executable(amp_playground main.cpp)
+target_compile_definitions(amp_playground PRIVATE AMP_VERSION="${PROJECT_VERSION}")
+target_link_libraries(amp_playground PRIVATE amp_gui amp_warnings)

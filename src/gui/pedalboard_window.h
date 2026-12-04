@@ -21,6 +21,7 @@ namespace amp {
 
 // The app on screen: level meters and the output section, presets and the pedal
 // library, and the board itself. One at a time, created and used on the main thread.
+// Throws std::runtime_error if the computer can't show it.
 class PedalboardWindow {
  public:
   PedalboardWindow(Engine& engine, script::ScriptFolder& scripts, CabinetFolder& cabinets,

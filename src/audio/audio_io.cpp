@@ -144,8 +144,9 @@ std::expected<StreamDescription, std::string> AudioIO::open(const StreamConfig& 
 
     const bool noInput = inputDevice == paNoDevice;
     if (!missing.empty()) missing += "; ";
-    missing += "no " + std::string(api->name) + (noInput ? " input" : " output") +
-               " device matching \"" + (noInput ? config.inputHint : config.outputHint) + "\"";
+    const std::string& hint = noInput ? config.inputHint : config.outputHint;
+    missing += "no " + std::string(api->name) + (noInput ? " input" : " output") + " device";
+    if (!hint.empty()) missing += " matching \"" + hint + "\"";
   }
   if (inputDevice == paNoDevice || outputDevice == paNoDevice) return std::unexpected(missing);
   const PaDeviceInfo* inputInfo = Pa_GetDeviceInfo(inputDevice);

@@ -7,17 +7,18 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <print>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "board/home_folder.h"
 #include "board/pedal_library.h"
 #include "board/preset.h"
 #include "board/preset_folder.h"
 #include "board/session.h"
 #include "engine/engine.h"
 #include "script/script_folder.h"
+#include "text/print.h"
 
 namespace {
 
@@ -30,7 +31,7 @@ int failures = 0;
 #define CHECK(condition)                                          \
   do {                                                            \
     if (!(condition)) {                                           \
-      std::println("  FAILED line {}: {}", __LINE__, #condition); \
+      amp::println("  FAILED line {}: {}", __LINE__, #condition); \
       failures++;                                                 \
     }                                                             \
   } while (false)
@@ -64,9 +65,11 @@ void libraryMakesEveryPedal(const std::filesystem::path& pedals) {
   CHECK(app.library.builtIn().size() == 6);
   CHECK(app.library.scripts().size() >= 4);
   auto entries = app.library.builtIn();
-  entries.append_range(app.library.scripts());
+  const auto scripts = app.library.scripts();
+  entries.insert(entries.end(), scripts.begin(), scripts.end());
   CHECK(app.library.cabinets().size() == 3);
-  entries.append_range(app.library.cabinets());
+  const auto cabinets = app.library.cabinets();
+  entries.insert(entries.end(), cabinets.begin(), cabinets.end());
   for (const auto& entry : entries) {
     const auto pedal = app.library.create(entry.type);
     CHECK(pedal && pedal->type() == entry.type && pedal->name() == entry.name);
@@ -272,6 +275,31 @@ void theBoardSurvivesARestart(const std::filesystem::path& pedals) {
   CHECK(app.engine.chain().size() == 4);
 }
 
+void findsItsFolders(const std::filesystem::path& pedals) {
+  namespace fs = std::filesystem;
+  const fs::path folder = emptyFolder("home");
+  const fs::path here = folder / "here";
+  const fs::path app = folder / "Test.app" / "MacOS";
+  const fs::path user = folder / "music" / "user";
+  fs::create_directories(here);
+  fs::create_directories(app);
+  CHECK(amp::findHome(here, app, user) == here);  // nothing anywhere
+
+  const fs::path inside = folder / "Test.app" / "Resources";
+  fs::create_directories(inside / "presets");
+  fs::copy(pedals, inside / "pedals");
+  CHECK(amp::findHome(here, app, user) == user);
+  CHECK(fs::exists(user / "pedals" / "echo.pedal") && fs::exists(user / "presets"));
+  fs::remove(user / "pedals" / "echo.pedal");
+  CHECK(amp::findHome(here, app, user) == user);
+  CHECK(!fs::exists(user / "pedals" / "echo.pedal"));  // stays deleted
+
+  fs::create_directories(app / "pedals");
+  CHECK(amp::findHome(here, app, user) == app);
+  fs::create_directories(here / "pedals");
+  CHECK(amp::findHome(here, app, user) == here);
+}
+
 // The knobs of the presets that come with the app exist and are within range.
 void examplesFit(const std::filesystem::path& pedals, const std::filesystem::path& examples) {
   App app(pedals, examples);
@@ -282,7 +310,7 @@ void examplesFit(const std::filesystem::path& pedals, const std::filesystem::pat
     if (!preset) continue;
     CHECK(amp::apply(*preset, app.engine, app.library).empty());
     if (preset->toText() != app.board()) {
-      std::println("  FAILED \"{}\":\n{}\nturned into\n{}", name, preset->toText(), app.board());
+      amp::println("  FAILED \"{}\":\n{}\nturned into\n{}", name, preset->toText(), app.board());
       failures++;
     }
   }
@@ -292,12 +320,12 @@ void examplesFit(const std::filesystem::path& pedals, const std::filesystem::pat
 
 int main(int argc, char* argv[]) {
   if (argc != 3) {
-    std::println(stderr, "usage: board_test <example pedals> <example presets>");
+    amp::println(stderr, "usage: board_test <example pedals> <example presets>");
     return EXIT_FAILURE;
   }
   const std::filesystem::path pedals = argv[1];
   const auto test = [](const char* name, auto&& body) {
-    std::println("{}", name);
+    amp::println("{}", name);
     body();
   };
   test("the library makes every pedal", [&] { libraryMakesEveryPedal(pedals); });
@@ -308,13 +336,14 @@ int main(int argc, char* argv[]) {
   test("nothing unsaved is lost", [&] { nothingUnsavedIsLost(pedals); });
   test("missing pedals are named", [&] { missingPedalsAreNamed(pedals); });
   test("the board survives a restart", [&] { theBoardSurvivesARestart(pedals); });
+  test("finds its folders", [&] { findsItsFolders(pedals); });
   test("examples fit", [&] { examplesFit(pedals, argv[2]); });
   std::filesystem::remove_all(std::filesystem::temp_directory_path() / "amp_board_test");
 
   if (failures) {
-    std::println("\n{} check(s) failed", failures);
+    amp::println("\n{} check(s) failed", failures);
     return EXIT_FAILURE;
   }
-  std::println("\nall passed");
+  amp::println("\nall passed");
   return EXIT_SUCCESS;
 }
