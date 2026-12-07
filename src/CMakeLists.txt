@@ -5,6 +5,8 @@ add_library(amp_engine STATIC
     board/home_folder.h
     board/pedal_library.cpp
     board/pedal_library.h
+    board/placement.cpp
+    board/placement.h
     board/preset.cpp
     board/preset.h
     board/preset_folder.cpp
@@ -49,6 +51,8 @@ add_library(amp_engine STATIC
     script/syntax.h
     text/parse_number.h
     text/print.h
+    tuner/level_check.cpp
+    tuner/level_check.h
     tuner/pitch_detector.cpp
     tuner/pitch_detector.h
     tuner/tuner.cpp
@@ -69,6 +73,8 @@ add_library(amp_gui STATIC
     gui/board_view.h
     gui/level_bar.cpp
     gui/level_bar.h
+    gui/level_panel.cpp
+    gui/level_panel.h
     gui/library_panel.cpp
     gui/library_panel.h
     gui/looper_controls.cpp

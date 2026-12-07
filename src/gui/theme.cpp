@@ -198,6 +198,18 @@ void warning(std::string_view content) {
   ImGui::PopStyleColor();
 }
 
+float tipIndent() { return ImGui::CalcTextSize("Tip:").x + ImGui::GetStyle().ItemSpacing.x; }
+
+void tip(std::string_view content) {
+  ImGui::PushStyleColor(ImGuiCol_Text, accent);
+  ImGui::TextUnformatted("Tip:");
+  ImGui::PopStyleColor();
+  ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x);
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::TextUnformatted(content.data(), content.data() + content.size());
+  ImGui::PopTextWrapPos();
+}
+
 bool mainButton(const char* label, ImU32 color, ImVec2 size) {
   ImGui::PushStyleColor(ImGuiCol_Button, color);
   ImGui::PushStyleColor(ImGuiCol_ButtonHovered, mix(color, IM_COL32_WHITE, 0.15f));

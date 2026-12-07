@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "board/placement.h"
 #include "gui/pedal_card.h"
 #include "imgui.h"
 #include "theme.h"
@@ -36,9 +37,32 @@ void drawChip(ImVec2 center, const std::string& type) {
   draw->AddCircleFilled({center.x, center.y + 4.5f}, 2.6f, IM_COL32(200, 200, 204, 255));
 }
 
+// What it is and where it goes, for the pedals that come with the app.
+void drawAdvice(const PedalLibrary::Entry& entry) {
+  if (!ImGui::BeginItemTooltip()) return;
+  const PedalAdvice* advice = adviceFor(entry.type);
+  ImGui::PushTextWrapPos(340.0f);
+  ImGui::PushFont(theme::fonts().bold, 0.0f);
+  ImGui::TextUnformatted(entry.name.c_str());
+  ImGui::PopFont();
+  if (advice) {
+    ImGui::TextUnformatted(advice->what.data(), advice->what.data() + advice->what.size());
+    ImGui::Dummy({0, 2});
+    ImGui::PushStyleColor(ImGuiCol_Text, theme::accent);
+    ImGui::TextUnformatted("Where it goes");
+    ImGui::PopStyleColor();
+    ImGui::TextUnformatted(advice->where.data(), advice->where.data() + advice->where.size());
+    ImGui::Dummy({0, 2});
+  }
+  ImGui::TextDisabled(advice ? "Drag it onto the board, or double-click to put it there"
+                             : "Drag it onto the board, or double-click to add it at the end");
+  ImGui::PopTextWrapPos();
+  ImGui::EndTooltip();
+}
+
 }  // namespace
 
-void LibraryPanel::draw(float width, float height, std::size_t boardSize) {
+void LibraryPanel::draw(float width, float height, const PedalChain& board) {
   const ImGuiPayload* dragged = ImGui::GetDragDropPayload();
   const bool takesBack = dragged && dragged->IsDataType(slotPayload);
   ImGui::PushStyleColor(ImGuiCol_Border, takesBack ? theme::accent : theme::border);
@@ -46,18 +70,18 @@ void LibraryPanel::draw(float width, float height, std::size_t boardSize) {
   ImGui::PopStyleColor();
 
   theme::heading(takesBack ? "DROP HERE TO TAKE IT OFF" : "PEDALS");
-  drawEntries(library_.builtIn(), boardSize);
+  drawEntries(library_.builtIn(), board);
 
   const std::vector<PedalLibrary::Entry> scripts = library_.scripts();
   ImGui::Dummy({0, 2});
   theme::heading("YOUR PEDALS");
-  drawEntries(scripts, boardSize);
+  drawEntries(scripts, board);
   if (scripts.empty()) hint("Put a .pedal file in the pedals folder and it shows up here.");
 
   const std::vector<PedalLibrary::Entry> cabinets = library_.cabinets();
   ImGui::Dummy({0, 2});
   theme::heading("CABINETS");
-  drawEntries(cabinets, boardSize);
+  drawEntries(cabinets, board);
   const bool hasOwn = std::ranges::any_of(
       cabinets, [](const PedalLibrary::Entry& entry) { return entry.type.starts_with("ir:"); });
   if (!hasOwn) hint("Put impulse responses (WAV) in the cabinets folder to add your own.");
@@ -71,7 +95,7 @@ void LibraryPanel::draw(float width, float height, std::size_t boardSize) {
 }
 
 void LibraryPanel::drawEntries(const std::vector<PedalLibrary::Entry>& entries,
-                               std::size_t boardSize) {
+                               const PedalChain& board) {
   constexpr float rowHeight = 26.0f;
   constexpr float chipSpace = 28.0f;
   for (const PedalLibrary::Entry& entry : entries) {
@@ -82,11 +106,13 @@ void LibraryPanel::drawEntries(const std::vector<PedalLibrary::Entry>& entries,
     const bool isHovered = ImGui::IsItemHovered();
     if (isHovered) {
       ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-      ImGui::SetItemTooltip("Drag it onto the board, or double-click");
+      drawAdvice(entry);
       ImGui::GetWindowDrawList()->AddRectFilled({corner.x - 6.0f, corner.y},
                                                 {corner.x + width + 6.0f, corner.y + rowHeight},
                                                 theme::raised, 6.0f);
-      if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) edits_.add(entry.type, boardSize);
+      if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+        edits_.add(entry.type, usualSlotOn(board, entry.type));
+      }
     }
     if (ImGui::BeginDragDropSource()) {
       ImGui::SetDragDropPayload(typePayload, entry.type.data(), entry.type.size());

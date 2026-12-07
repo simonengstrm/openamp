@@ -1,0 +1,29 @@
+volume 0
+
+pedal on builtin:Gate
+  threshold -62
+  release 200
+
+pedal on script:overdrive
+  drive 0.5
+  tone 6
+  level 3
+
+pedal on builtin:Amp
+  gain 5
+  bass 7.5
+  mid 7
+  treble 5.5
+  presence 4
+  master 6
+  level -14.5
+
+pedal on cabinet:4x12 closed
+  low cut 40
+  high cut 12000
+  level 0
+
+pedal on script:reverb
+  intensity 2.5
+  tone 5000
+  mix 0.1

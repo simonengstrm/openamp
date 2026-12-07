@@ -1,0 +1,29 @@
+volume 0
+
+pedal on builtin:Gate
+  threshold -62
+  release 250
+
+pedal on script:chorus
+  cents 8
+  delay 22
+  mix 0.35
+
+pedal on builtin:Amp
+  gain 3
+  bass 6.5
+  mid 6
+  treble 6.5
+  presence 4.5
+  master 4
+  level -10.5
+
+pedal on cabinet:2x12 open
+  low cut 50
+  high cut 20000
+  level 0
+
+pedal on script:reverb
+  intensity 3
+  tone 6000
+  mix 0.15

@@ -11,6 +11,7 @@
 #include "gui/board_edits.h"
 #include "gui/board_view.h"
 #include "gui/level_bar.h"
+#include "gui/level_panel.h"
 #include "gui/library_panel.h"
 #include "gui/preset_panel.h"
 #include "gui/settings.h"
@@ -36,7 +37,7 @@ class PedalboardWindow {
 
  private:
   void handleKeys();
-  // What is on the board, how its knobs look, and the way to the tuner.
+  // What is on the board, how its knobs look, and the way to the tuner and the level.
   void drawBoardHeader();
   struct Problem {
     std::string place;
@@ -60,7 +61,11 @@ class PedalboardWindow {
   LibraryPanel libraryPanel_;
   BoardView boardView_;
   TunerPanel tunerPanel_;
-  bool isTuning_ = false;
+  LevelPanel levelPanel_;
+  // What takes up the space below the header.
+  enum class Page { board, tuner, level };
+  Page page_ = Page::board;
+  void show(Page page);
   double nextHousekeeping_ = 0.0;
 };
 

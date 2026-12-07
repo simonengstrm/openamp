@@ -55,6 +55,9 @@ void drawGlow(ImVec2 center, float radius, ImU32 color);
 // The small capitals above a part of the window.
 void heading(std::string_view content);
 void warning(std::string_view content);
+// Advice that may be ignored, wrapped beside the word "Tip".
+void tip(std::string_view content);
+float tipIndent();
 
 // A button that stands out, for what a dialog is about.
 bool mainButton(const char* label, ImU32 color, ImVec2 size);

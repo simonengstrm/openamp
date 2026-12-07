@@ -28,6 +28,7 @@ class PedalChain {
   // Control thread. Slot 0 is the first pedal the signal meets.
   std::size_t size() const { return pedals_.size(); }
   Pedal& at(std::size_t slot) { return *pedals_[slot]; }
+  const Pedal& at(std::size_t slot) const { return *pedals_[slot]; }
   // For putting it on the next board as well.
   PedalPtr share(std::size_t slot) const { return pedals_[slot]; }
   // Puts a pedal in front of the one in `slot`, or at the end if slot is size().

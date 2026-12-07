@@ -13,6 +13,7 @@
 
 #include "board/home_folder.h"
 #include "board/pedal_library.h"
+#include "board/placement.h"
 #include "board/preset.h"
 #include "board/preset_folder.h"
 #include "board/session.h"
@@ -316,6 +317,85 @@ void examplesFit(const std::filesystem::path& pedals, const std::filesystem::pat
   }
 }
 
+// What is on the board, as orderTips() wants it.
+std::vector<std::string> typesOf(amp::Engine& engine) {
+  std::vector<std::string> types;
+  for (std::size_t i = 0; i < engine.chain().size(); i++)
+    types.push_back(engine.chain().at(i).type());
+  return types;
+}
+std::vector<std::string> namesOf(amp::Engine& engine) {
+  std::vector<std::string> names;
+  for (std::size_t i = 0; i < engine.chain().size(); i++)
+    names.push_back(engine.chain().at(i).name());
+  return names;
+}
+
+void everyPedalHasAdvice(const std::filesystem::path& pedals) {
+  App app(pedals, emptyFolder("advice"));
+  for (const auto& entries :
+       {app.library.builtIn(), app.library.scripts(), app.library.cabinets()}) {
+    for (const amp::PedalLibrary::Entry& entry : entries) {
+      const amp::PedalAdvice* advice = amp::adviceFor(entry.type);
+      if (!advice || advice->what.empty() || advice->where.empty()) {
+        amp::println("  FAILED no advice for {}", entry.type);
+        failures++;
+      }
+    }
+  }
+  CHECK(!amp::adviceFor("script:something_of_my_own"));
+}
+
+void pedalsGoWhereTheyUsuallyGo() {
+  using Types = std::vector<std::string>;
+  const Types board = {"builtin:Gate", "builtin:Amp", "cabinet:4x12 closed", "builtin:Delay"};
+  CHECK(amp::usualSlot(board, "script:overdrive") == 1);
+  CHECK(amp::usualSlot(board, "script:reverb") == 4);
+  CHECK(amp::usualSlot(board, "script:chorus") == 3);
+  CHECK(amp::usualSlot(board, "builtin:Gate") == 1);
+  CHECK(amp::usualSlot(board, "builtin:Looper") == 4);
+  CHECK(amp::usualSlot(board, "script:mine") == 4);
+  CHECK(amp::usualSlot({"builtin:Amp"}, "cabinet:2x12 open") == 1);
+  CHECK(amp::usualSlot({"builtin:Amp"}, "ir:my room.wav") == 1);
+  CHECK(amp::usualSlot({}, "builtin:Amp") == 0);
+  // The user's own pedals don't move the others.
+  CHECK(amp::usualSlot({"script:mine", "builtin:Delay"}, "builtin:Drive") == 1);
+}
+
+void oddOrdersGetATip() {
+  const auto tips = [](std::vector<std::string> types) {
+    std::vector<std::string> names;
+    for (const std::string& type : types) names.push_back(type.substr(type.find(':') + 1));
+    return amp::orderTips(types, names);
+  };
+  CHECK(tips({"builtin:Gate", "builtin:Amp", "cabinet:4x12 closed", "builtin:Delay"}).empty());
+  CHECK(tips({}).empty());
+  CHECK(tips({"builtin:Amp"}).size() == 1);
+  CHECK(tips({"cabinet:4x12 closed", "builtin:Amp"}).size() == 1);
+  // That is what an amp's effects loop does.
+  CHECK(tips({"builtin:Amp", "builtin:Delay", "cabinet:4x12 closed"}).empty());
+  CHECK(tips({"builtin:Drive"}).empty());  // a fizzy sound may be just what someone wants
+  const auto echo = tips({"script:echo", "builtin:Amp", "cabinet:1x12 combo"});
+  CHECK(echo.size() == 1 && echo[0].starts_with("The echo comes before the Amp"));
+  CHECK(tips({"script:reverb", "builtin:Delay", "builtin:Gate"}).size() == 1);
+  CHECK(tips({"script:reverb", "builtin:Gate", "builtin:Drive", "builtin:Gate"}).size() == 2);
+}
+
+// The presets that come with the app set a good example.
+void examplesNeedNoTips(const std::filesystem::path& pedals,
+                        const std::filesystem::path& examples) {
+  App app(pedals, examples);
+  for (const std::string& name : app.presets.names()) {
+    const auto preset = app.presets.load(name);
+    if (!preset) continue;
+    amp::apply(*preset, app.engine, app.library);
+    for (const std::string& tip : amp::orderTips(typesOf(app.engine), namesOf(app.engine))) {
+      amp::println("  FAILED \"{}\": {}", name, tip);
+      failures++;
+    }
+  }
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -338,6 +418,10 @@ int main(int argc, char* argv[]) {
   test("the board survives a restart", [&] { theBoardSurvivesARestart(pedals); });
   test("finds its folders", [&] { findsItsFolders(pedals); });
   test("examples fit", [&] { examplesFit(pedals, argv[2]); });
+  test("every pedal has advice", [&] { everyPedalHasAdvice(pedals); });
+  test("pedals go where they usually go", pedalsGoWhereTheyUsuallyGo);
+  test("odd orders get a tip", oddOrdersGetATip);
+  test("examples need no tips", [&] { examplesNeedNoTips(pedals, argv[2]); });
   std::filesystem::remove_all(std::filesystem::temp_directory_path() / "amp_board_test");
 
   if (failures) {

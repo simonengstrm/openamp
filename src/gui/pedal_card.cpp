@@ -4,8 +4,10 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <string>
 #include <vector>
 
+#include "board/placement.h"
 #include "engine/looper.h"
 #include "gui/looper_controls.h"
 #include "theme.h"
@@ -140,6 +142,15 @@ void PedalCard::draw(Pedal& pedal, std::size_t slot, ImVec2 corner, const PedalL
   ImGui::SetCursorScreenPos(corner);
   ImGui::SetNextItemAllowOverlap();
   ImGui::InvisibleButton("box", size_);
+  if (const PedalAdvice* advice = adviceFor(pedal.type()); advice && ImGui::BeginItemTooltip()) {
+    ImGui::PushTextWrapPos(340.0f);
+    ImGui::PushStyleColor(ImGuiCol_Text, theme::accent);
+    ImGui::TextUnformatted("Where it goes");
+    ImGui::PopStyleColor();
+    ImGui::TextUnformatted(advice->where.data(), advice->where.data() + advice->where.size());
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+  }
   if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
     ImGui::SetDragDropPayload(slotPayload, &slot, sizeof slot);
     ImGui::EndDragDropSource();

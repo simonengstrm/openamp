@@ -1,0 +1,30 @@
+# The green one: a soft overdrive that boosts the middle. It is made to go in front
+# of an amp. With little drive and a lot of level it pushes the amp instead of
+# distorting by itself, which makes blues sing and metal tight.
+
+drive = knob(0, 10, default=4)
+tone  = knob(0, 10, default=5)
+level = knob(-20, 20, default=0, unit="dB")
+
+# How far a simple filter at 720 Hz moves towards its input per sample.
+step = 1 - exp(-2 * pi * 720 / sample_rate)
+
+bass = 0      # what is below 720 Hz, before the distortion
+dark = 0      # and after it
+before = 0    # the sample before this one
+
+def process(x):
+    # Only what is above goes into the distortion. Bass would turn into mud there.
+    bass += (x - bass) * step
+    y = (x - bass) * from_db(20 + 2 * drive)
+
+    # Clipping halfway between the samples too keeps high notes from sounding harsh.
+    clipped = 0.5 * (tanh(y) + tanh(0.5 * (y + before)))
+    before = y
+
+    # The clean sound stays underneath, so you still hear how hard you pick.
+    y = x + 0.3 * clipped
+
+    # All the bass and middle, and as much of the treble as the tone knob says.
+    dark += (y - dark) * step
+    return (dark + (y - dark) * tone / 10) * from_db(level)

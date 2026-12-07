@@ -73,14 +73,21 @@ or "Focusrite USB Audio", so `scarlett` finds nothing.
 It starts muted, because a microphone passed straight to speakers howls. Press
 **space** to mute and unmute.
 
-Set the level on the interface first: strum hard and turn its gain knob until
-the input meter peaks in the lighter band (-12 to -6 dB). The thin line and the
-number hold the highest recent peak. After that, use the volume slider.
+Set the level on the interface first. Press **L** or click "Level", and it tells
+you how far to turn the interface's gain knob: first it listens for three seconds
+while you keep the strings still, then to a few seconds of your hardest strumming.
+That should peak between -12 and -6 dB, the lighter band of the input meter. It
+also suggests a threshold for the Gate. After that, use the volume slider: it
+comes after the input, so it doesn't change how hard the guitar drives the pedals.
+
+Too little gain makes the distorted presets sound clean and thin, and notes die
+early. Too much cuts off the peaks, which sounds harsh; on a Focusrite Scarlett,
+the ring around the gain knob lights up red when that happens.
 
 ### The board
 
 Drag pedals from the library at the bottom left onto the board, as many of each as
-you like, or double-click one to add it at the end. The board has as many rows as the
+you like, or double-click one to put it where it usually goes. The board has as many rows as the
 pedals need, and the cables show the way of the signal: left to right, then on to the
 next row. Drag a pedal by any part that isn't a knob to move it, also to another row,
 and drop it on the library or click its x to take it off. The footswitch turns it on
@@ -99,6 +106,28 @@ and right-click to reset it. All of that works for sliders as well.
 | Amp | a tube amp, from clean to high gain | see below |
 | Cabinet | the speaker and the microphone in front of it | see below |
 | Looper | records what you play and repeats it, on four tracks | see below |
+
+#### Which order
+
+The signal goes from the guitar through every pedal in turn, and the order changes the
+sound. The usual one, from the guitar on:
+
+1. **Gate**, while it is the guitar alone. After an echo or reverb it would cut off their tails.
+2. **Wah and filter**, before anything distorts, so that they hear how hard you pick.
+3. **Distortion:** Drive, overdrive, fuzz. An overdrive right in front of the amp
+   pushes it harder.
+4. **Amp**, and right after it a **cabinet**. Without the cabinet an amp sounds harsh
+   and fizzy, as a real one would without its speaker.
+5. **Chorus, phaser, tremolo**, where a real amp has its effects loop.
+6. **Delay and echo**, after the distortion, so that the repeats stay clear.
+7. **Reverb**, which hears the echoes too, as a real room would.
+8. **Looper**, last, to record the sound you hear.
+
+Point at a pedal in the library, or at an empty part of one on the board, to see what
+it does and where it goes. When something about the order looks like a mistake, such
+as an amp without a cabinet, a tip below the board tells you. Other orders are fine
+to try: a phaser in front of the amp sounds like the seventies, and a delay before a
+distorted amp makes a wall of noise that some people love.
 
 Your own pedals come from the folder `pedals` where you start the app, or else next to
 it. `--pedals` chooses another. The same goes for `presets` and `cabinets` below. The Mac
@@ -176,6 +205,20 @@ for "Clear" as well. The board is also as you left it when you start the app aga
 Presets are small text files in the folder `presets`, or the one given with
 `--presets`, so you can copy, share and edit them. Pedals are looked up by name: a
 preset that uses `echo.pedal` sounds the way that file does now.
+
+Some to begin with, by style:
+
+| | |
+| --- | --- |
+| Rock rhythm, Rock lead | Classic rock: a British amp turned up, with a lot of middle. The rhythm one cleans up when you turn down the guitar. |
+| Metal rhythm, Metal lead | An overdrive pushes the amp, which keeps the low strings tight. The gate of the rhythm one closes fast, for palm mutes. |
+| Pop-punk rhythm, Pop-punk clean | Bright power chords in the manner of Green Day and blink-182, and a clean one with chorus for picked intros. |
+| Blues Texas | After Stevie Ray Vaughan: an overdrive pushes a small amp, gritty but still following how hard you pick. |
+| Blues clean, Blues lead | After John Mayer: round and almost clean with a bit of room, and a singing overdrive for solos. |
+
+How hot your pickups are and how far up the input is change how much they distort. If
+one is too dirty or too clean, turn the `gain` of the amp first. If it cuts off notes
+that fade, lower the `threshold` of the gate; if it hisses between notes, raise it.
 
 Use one device for both input and output if you can. Two devices run on two
 clocks, which drift apart until samples are dropped or repeated. `--help` lists

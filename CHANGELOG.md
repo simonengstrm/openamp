@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Presets by style:** classic rock, metal, pop-punk and blues, nine in all
+- **An overdrive pedal**, `overdrive.pedal`, that boosts the middle and pushes the amp
+- **A level check** (press L) that tells how far to turn the gain knob of the audio
+  interface, and where to set the gate
+- **Advice on the order of pedals:** what each one does and where it usually goes, a tip
+  when the order looks like a mistake, and a double-click puts a pedal where it belongs
+
 ## 0.1.0
 
 The first release, for Windows, Linux and macOS. Plug a guitar into an audio interface and

@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "engine/engine.h"
+#include "tuner/level_check.h"
 #include "tuner/tuner.h"
 #include "text/print.h"
 
@@ -204,6 +205,86 @@ void hearsTheGuitarEvenWhenMuted() {
   CHECK(std::ranges::equal(latest, std::span(samples).last(1000)));
 }
 
+// Plays to the level check the way the window does: what came in during the last tenth
+// of a second, sixty times a second.
+void play(amp::LevelCheck& check, const std::vector<float>& samples, double& now) {
+  constexpr double rate = 48000.0;
+  constexpr std::size_t frame = 800;
+  constexpr std::size_t window = 4800;
+  for (std::size_t end = frame; end <= samples.size(); end += frame) {
+    const std::size_t begin = end > window ? end - window : 0;
+    check.listen(std::span(samples).subspan(begin, end - begin), now);
+    now += frame / rate;
+  }
+}
+
+// What comes from a guitar nobody plays.
+std::vector<float> hiss(double seconds, double level) {
+  std::mt19937 random(2);
+  std::normal_distribution<double> normal(0.0, level);
+  std::vector<float> samples(static_cast<std::size_t>(48000.0 * seconds));
+  for (float& x : samples) x = static_cast<float>(normal(random));
+  return samples;
+}
+
+void levelCheckFindsTheGain() {
+  const auto check = [](double peak) {
+    amp::LevelCheck level;
+    double now = 0.0;
+    play(level, hiss(3.5, 0.0001), now);  // about -70 dB at its peaks
+    CHECK(level.step() == amp::LevelCheck::Step::play && !level.wasDisturbed());
+    CHECK(level.noiseDb() > -75.0f && level.noiseDb() < -65.0f);
+    std::vector<float> strums;
+    for (int i = 0; i < 4; i++) {
+      std::vector<float> one = pluck(40.0 + 5 * i);
+      const float top = std::ranges::max(one, {}, [](float x) { return std::abs(x); });
+      for (float& x : one) x *= static_cast<float>(peak) / std::abs(top);
+      strums.insert(strums.end(), one.begin(), one.end());
+      strums.resize(strums.size() + 48000 / 2);
+    }
+    strums.resize(strums.size() + 48000);  // and lets the last one ring
+    play(level, strums, now);
+    CHECK(level.step() == amp::LevelCheck::Step::done);
+    return level;
+  };
+
+  const amp::LevelCheck quiet = check(0.03);  // -30 dB
+  amp::println("  peaks at {:.1f} dB, noise {:.1f} dB, turn up {:.1f} dB, gate {:.0f} dB",
+               quiet.loudestDb(), quiet.noiseDb(), quiet.changeDb(), quiet.gateDb());
+  CHECK(quiet.verdict() == amp::LevelCheck::Verdict::tooQuiet);
+  CHECK(std::abs(quiet.changeDb() - 21.0f) < 0.5f);
+  CHECK(std::abs(quiet.gateDb() - (quiet.noiseDb() + 21.0f + 6.0f)) < 1.0f);
+
+  CHECK(check(0.35).verdict() == amp::LevelCheck::Verdict::good);  // -9 dB
+  CHECK(std::abs(check(0.35).changeDb()) < 0.5f);
+  CHECK(check(0.7).verdict() == amp::LevelCheck::Verdict::tooHot);  // -3 dB
+  CHECK(check(1.0).verdict() == amp::LevelCheck::Verdict::tooHot);
+  CHECK(check(1.0).changeDb() < -8.5f);
+}
+
+void levelCheckWaitsForQuiet() {
+  amp::LevelCheck level;
+  double now = 0.0;
+  play(level, hiss(2.0, 0.0001), now);
+  play(level, pluck(45.0), now);  // too soon
+  CHECK(level.wasDisturbed() && level.step() == amp::LevelCheck::Step::quiet);
+  play(level, hiss(3.5, 0.0001), now);
+  CHECK(level.step() == amp::LevelCheck::Step::play);
+  CHECK(level.noiseDb() < -60.0f);
+}
+
+void levelCheckNoticesNothing() {
+  amp::LevelCheck level;
+  double now = 0.0;
+  play(level, hiss(10.0, 0.0001), now);
+  CHECK(level.step() == amp::LevelCheck::Step::play && level.progress(now) == 0.0f);
+  play(level, hiss(amp::LevelCheck::giveUpSeconds, 0.0001), now);
+  CHECK(level.step() == amp::LevelCheck::Step::done);
+  CHECK(level.verdict() == amp::LevelCheck::Verdict::nothing);
+  level.start(now);
+  CHECK(level.step() == amp::LevelCheck::Step::quiet && level.noiseDb() < -100.0f);
+}
+
 }  // namespace
 
 int main() {
@@ -221,6 +302,9 @@ int main() {
   test("forgets after a while", forgetsAfterAWhile);
   test("any note", anyNote);
   test("hears the guitar even when muted", hearsTheGuitarEvenWhenMuted);
+  test("level check finds the gain", levelCheckFindsTheGain);
+  test("level check waits for quiet", levelCheckWaitsForQuiet);
+  test("level check notices nothing", levelCheckNoticesNothing);
 
   if (failures) {
     amp::println("\n{} check(s) failed", failures);
