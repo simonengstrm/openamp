@@ -118,7 +118,7 @@ sound. The usual one, from the guitar on:
    pushes it harder.
 4. **Amp**, and right after it a **cabinet**. Without the cabinet an amp sounds harsh
    and fizzy, as a real one would without its speaker.
-5. **Chorus, phaser, tremolo**, where a real amp has its effects loop.
+5. **Chorus, phaser, vibrato, tremolo**, where a real amp has its effects loop.
 6. **Delay and echo**, after the distortion, so that the repeats stay clear.
 7. **Reverb**, which hears the echoes too, as a real room would.
 8. **Looper**, last, to record the sound you hear.
@@ -146,6 +146,19 @@ menu tells the nearest note of whatever you play.
 
 It listens to the guitar before the pedals, so it doesn't matter what is on the board.
 It also works while muted: press space first if you want to tune in silence.
+
+#### Retune
+
+To play along with a song in E♭ or D without touching the strings, use the arrows next to
+"Level", or pick from the list between them. At -1 a guitar in standard tuning sounds
+like one tuned to E♭, at -2 like D, and so on, a semitone at a time up to an octave
+either way. It works on chords too. Right-click goes back to the pitch as played. The
+setting stays when you change presets or start the app again.
+
+It costs some delay: a note comes out up to 20 ms later a step or two down, up to 25
+further down, and up to 15 when tuning up. At 0 there is none. The tuner still hears the strings as they are,
+so tune the guitar as usual. Over a semitone or two it sounds most natural; further
+away, chords start to warble a little.
 
 ### Amp and cabinet
 
@@ -194,13 +207,19 @@ looper makes up for both, going by the latency that the driver reports.
 
 ### Presets
 
-A preset is the whole board: the pedals, their order and settings, and the volume.
-Click one to load it, also while playing. "Save" updates the current one, "Save as"
-makes a new one, and a right-click renames or deletes.
+A preset is the whole board: the pedals, their order and settings. The Volume at the
+top is not part of it, and stays where you put it from one preset to the next.
+
+Click a preset to load it, also while playing. "Save" updates the current one, "Save
+as" makes a new one, and a right-click renames or deletes.
 
 Loading a preset never asks whether to save first. If the board had changes that
 weren't saved, a button below the list brings back the last such board. That goes
 for "Clear" as well. The board is also as you left it when you start the app again.
+
+The list is folded up by the first word of the names, so "Rock lead" is under Rock, and so
+is one of your own if you call it "Rock mine". Or type part of a name in the search box;
+Enter opens the first one found.
 
 Presets are small text files in the folder `presets`, or the one given with
 `--presets`, so you can copy, share and edit them. Pedals are looked up by name: a
@@ -215,6 +234,9 @@ Some to begin with, by style:
 | Pop-punk rhythm, Pop-punk clean | Bright power chords in the manner of Green Day and blink-182, and a clean one with chorus for picked intros. |
 | Blues Texas | After Stevie Ray Vaughan: an overdrive pushes a small amp, gritty but still following how hard you pick. |
 | Blues clean, Blues lead | After John Mayer: round and almost clean with a bit of room, and a singing overdrive for solos. |
+| Numb lead | After David Gilmour's long solos: a fuzz into a clean, loud amp for sustain, then echo and a room. Try the neck pickup. |
+| Spacey clean | Like the intro of Def Leppard's Hysteria: bright and clean, with a wide chorus, echoes and a big reverb, for picked chords. |
+| Slacker clean, Slacker wobble, Slacker lead | After Mac DeMarco: a clean combo through a vibrato, with no dry sound under it, so the pitch itself wobbles. The second is as seasick as a worn tape, the third has a little crunch. Best on single coils. |
 
 How hot your pickups are and how far up the input is change how much they distort. If
 one is too dirty or too clean, turn the `gain` of the amp first. If it cuts off notes

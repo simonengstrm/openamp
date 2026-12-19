@@ -3,9 +3,11 @@
 #include <raylib.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "board/placement.h"
@@ -20,6 +22,13 @@ namespace {
 
 constexpr float sidebarWidth = 260.0f;
 constexpr double housekeepingSeconds = 2.0;
+
+// What the low E string sounds like, retuned by so many semitones.
+std::string_view soundsAs(int semitones) {
+  static constexpr std::array<std::string_view, 12> notes = {"E",  "F", "F#", "G",  "Ab", "A",
+                                                             "Bb", "B", "C",  "C#", "D",  "Eb"};
+  return notes[static_cast<std::size_t>(((semitones % 12) + 12) % 12)];
+}
 
 // How many lines the first tip takes up below the board, if there is one.
 float tipLines(const std::vector<std::string>& tips) {
@@ -70,6 +79,7 @@ PedalboardWindow::PedalboardWindow(Engine& engine, script::ScriptFolder& scripts
   ImGui::GetIO().IniFilename = nullptr;
   theme::apply();
   rlImGuiEndInitImGui();
+  engine_.setRetune(settings_.retune);
 }
 
 PedalboardWindow::~PedalboardWindow() {
@@ -113,7 +123,7 @@ void PedalboardWindow::drawFrame() {
   const float spacing = ImGui::GetStyle().ItemSpacing.y;
   const float height =
       ImGui::GetContentRegionAvail().y - lines * ImGui::GetTextLineHeightWithSpacing();
-  const float presetHeight = std::max(200.0f, 0.38f * (height - spacing));
+  const float presetHeight = std::max(240.0f, 0.55f * (height - spacing));
   ImGui::BeginGroup();
   presetPanel_.draw(sidebarWidth, presetHeight);
   libraryPanel_.draw(sidebarWidth, height - spacing - presetHeight, engine_.chain());
@@ -176,22 +186,27 @@ void PedalboardWindow::show(Page page) {
 }
 
 void PedalboardWindow::drawBoardHeader() {
-  constexpr ImVec2 choiceSize{170.0f, 28.0f};
-  constexpr float tunerWidth = 80.0f;
-  constexpr float levelWidth = 80.0f;
   const ImVec2 corner = ImGui::GetCursorScreenPos();
   const float width = ImGui::GetContentRegionAvail().x;
+  // In a small window everything gets narrower, so that the name still shows.
+  const bool isNarrow = width < 760.0f;
+  const ImVec2 choiceSize{isNarrow ? 120.0f : 170.0f, 28.0f};
+  const float tunerWidth = isNarrow ? 56.0f : 80.0f;
+  const float levelWidth = tunerWidth;
+  const float retuneWidth = isNarrow ? 66.0f : 150.0f;
   const bool isNamed = !session_.name().empty();
   theme::drawText({corner.x + 4.0f, corner.y}, isNamed ? session_.name() : "New board",
                   {.font = theme::fonts().display,
                    .size = 25.0f,
                    .color = isNamed ? theme::text : theme::dimText},
-                  theme::Align::left, width - choiceSize.x - tunerWidth - levelWidth - 130.0f);
+                  theme::Align::left,
+                  width - choiceSize.x - tunerWidth - levelWidth - retuneWidth - 140.0f);
   const float choiceX = corner.x + width - choiceSize.x;
   const float tunerX = choiceX - 10.0f - tunerWidth;
   const float levelX = tunerX - 10.0f - levelWidth;
+  const float retuneX = levelX - 10.0f - retuneWidth;
   if (isNamed && session_.isChanged()) {
-    theme::drawText({levelX - 16.0f, corner.y + 5.0f}, "changed",
+    theme::drawText({retuneX - 16.0f, corner.y + 5.0f}, "changed",
                     {.size = 16.0f, .color = theme::accent}, theme::Align::right);
   }
 
@@ -216,6 +231,9 @@ void PedalboardWindow::drawBoardHeader() {
   ImGui::PopStyleVar();
   ImGui::SetItemTooltip(page_ == Page::tuner ? "Back to the pedals (T)" : "Tune the guitar (T)");
 
+  ImGui::SetCursorScreenPos({retuneX, corner.y});
+  drawRetune(retuneWidth);
+
   ImGui::SetCursorScreenPos({choiceX, corner.y});
   const auto controls = static_cast<widgets::ControlStyle>(widgets::choice(
       "controls", static_cast<int>(settings_.controls), {"Knobs", "Sliders"}, choiceSize));
@@ -223,6 +241,68 @@ void PedalboardWindow::drawBoardHeader() {
     settings_.controls = controls;
     saveSettings(settingsFile(), settings_);
   }
+}
+
+// Down a step or two, while the strings stay as they are.
+void PedalboardWindow::drawRetune(float width) {
+  constexpr float gap = 4.0f;
+  const int semitones = settings_.retune;
+  const bool isOn = semitones != 0;
+  ImGui::PushID("retune");
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 14.0f);
+  // Without the arrows where there is no room for them: the list does it all.
+  const float arrow = ImGui::GetFrameHeight();
+  const bool hasArrows = width >= 2.0f * (arrow + gap) + 70.0f;
+  if (hasArrows) {
+    if (ImGui::ArrowButton("lower", ImGuiDir_Left)) setRetune(semitones - 1);
+    ImGui::SetItemTooltip("A semitone lower");
+    ImGui::SameLine(0, gap);
+  }
+
+  ImGui::SetNextItemWidth(hasArrows ? width - 2.0f * (arrow + gap) : width);
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetColorU32(isOn ? theme::accent : theme::dimText));
+  const std::string label =
+      isOn ? std::format("{}  {:+}", soundsAs(semitones), semitones) : "Retune";
+  const bool isOpen = ImGui::BeginCombo(
+      "##semitones", label.c_str(), ImGuiComboFlags_NoArrowButton | ImGuiComboFlags_HeightLarge);
+  ImGui::PopStyleColor();
+  if (isOpen) {
+    for (int value = PitchShifter::maxSemitones; value >= -PitchShifter::maxSemitones; value--) {
+      const std::string item =
+          value == 0 ? "   0   as played" : std::format("{:+4}   {}", value, soundsAs(value));
+      if (ImGui::Selectable(item.c_str(), value == semitones)) setRetune(value);
+      if (value == semitones && ImGui::IsWindowAppearing()) ImGui::SetScrollHereY();
+    }
+    ImGui::EndCombo();
+  }
+  if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) setRetune(0);
+  if (!isOn) {
+    ImGui::SetItemTooltip(
+        "Make everything sound lower or higher, a semitone at a time:\n"
+        "at -1, a guitar in standard tuning sounds like one tuned to Eb.\n"
+        "The tuner still tunes the strings as they are.");
+  } else {
+    ImGui::SetItemTooltip(
+        "Everything sounds %d semitone%s %s: standard tuning\n"
+        "sounds like %s standard. Notes come out up to %d ms later.\n"
+        "Right-click: as played",
+        std::abs(semitones), std::abs(semitones) == 1 ? "" : "s",
+        semitones < 0 ? "lower" : "higher", std::string(soundsAs(semitones)).c_str(),
+        semitones >= -2 ? (semitones < 0 ? 20 : 15) : 25);  // as measured by engine_test
+  }
+  if (hasArrows) {
+    ImGui::SameLine(0, gap);
+    if (ImGui::ArrowButton("higher", ImGuiDir_Right)) setRetune(semitones + 1);
+    ImGui::SetItemTooltip("A semitone higher");
+  }
+  ImGui::PopStyleVar();
+  ImGui::PopID();
+}
+
+void PedalboardWindow::setRetune(int semitones) {
+  settings_.retune = std::clamp(semitones, -PitchShifter::maxSemitones, PitchShifter::maxSemitones);
+  engine_.setRetune(settings_.retune);
+  saveSettings(settingsFile(), settings_);
 }
 
 std::vector<PedalboardWindow::Problem> PedalboardWindow::problems() const {

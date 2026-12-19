@@ -39,6 +39,8 @@ class PedalboardWindow {
   void handleKeys();
   // What is on the board, how its knobs look, and the way to the tuner and the level.
   void drawBoardHeader();
+  void drawRetune(float width);
+  void setRetune(int semitones);
   struct Problem {
     std::string place;
     std::string message;

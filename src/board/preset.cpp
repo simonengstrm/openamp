@@ -13,8 +13,6 @@ namespace amp {
 
 namespace {
 
-constexpr float minVolumeDb = -40.0f;
-constexpr float maxVolumeDb = 40.0f;
 constexpr std::size_t maxPedals = 64;  // against damaged files
 
 std::string_view trimmed(std::string_view text) {
@@ -33,9 +31,10 @@ std::optional<float> number(std::string_view text) {
 
 std::string Preset::toText() const {
   // Five digits are finer than any ear, and hide the rounding of knob positions.
-  std::string text = std::format("volume {:.5g}\n", volumeDb);
+  std::string text;
   for (const PedalState& pedal : pedals) {
-    text += std::format("\npedal {} {}\n", pedal.enabled ? "on" : "off", pedal.type);
+    text += std::format("{}pedal {} {}\n", text.empty() ? "" : "\n", pedal.enabled ? "on" : "off",
+                        pedal.type);
     for (const auto& [name, value] : pedal.knobs) text += std::format("  {} {:.5g}\n", name, value);
   }
   return text;
@@ -73,9 +72,7 @@ std::expected<Preset, std::string> Preset::fromText(std::string_view text) {
     if (!value) return broken();
     if (!preset.pedals.empty()) {
       preset.pedals.back().knobs.emplace_back(name, *value);
-    } else if (name == "volume") {
-      preset.volumeDb = std::clamp(*value, minVolumeDb, maxVolumeDb);
-    } else {
+    } else if (name != "volume") {  // presets had one before 0.2, which no longer counts
       return broken();
     }
   }
@@ -83,7 +80,7 @@ std::expected<Preset, std::string> Preset::fromText(std::string_view text) {
 }
 
 Preset capture(Engine& engine) {
-  Preset preset{.volumeDb = engine.gainDb()};
+  Preset preset;
   for (std::size_t slot = 0; slot < engine.chain().size(); slot++) {
     const Pedal& pedal = engine.chain().at(slot);
     Preset::PedalState state{pedal.type(), pedal.isEnabled()};
@@ -96,7 +93,6 @@ Preset capture(Engine& engine) {
     }
     preset.pedals.push_back(std::move(state));
   }
-  if (std::abs(preset.volumeDb) < 1e-4f) preset.volumeDb = 0.0f;
   return preset;
 }
 
@@ -140,7 +136,6 @@ std::vector<std::string> apply(const Preset& preset, Engine& engine, const Pedal
     const std::size_t slot = pedals.size() - std::min(other.behind, pedals.size());
     pedals.insert(pedals.begin() + static_cast<std::ptrdiff_t>(slot), std::move(other.pedal));
   }
-  engine.setGainDb(preset.volumeDb);
   chain.set(std::move(pedals));
   return missing;
 }

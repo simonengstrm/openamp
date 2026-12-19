@@ -1,8 +1,12 @@
 #include "session.h"
 
+#include <algorithm>
+#include <cmath>
 #include <format>
 #include <system_error>
 #include <utility>
+
+#include "text/parse_number.h"
 
 namespace amp {
 
@@ -100,6 +104,16 @@ void Session::restore() {
   const auto board = Preset::fromText(std::string_view(*text).substr(end));
   if (!board) return;
 
+  // The volume, which goes with the app rather than the preset, on the second line.
+  constexpr std::string_view volume = "\nvolume ";
+  if (std::string_view(*text).substr(end).starts_with(volume)) {
+    const std::size_t from = end + volume.size();
+    const std::size_t to = text->find_first_of("\r\n", from);
+    if (const auto db = parseNumber(std::string_view(*text).substr(from, to - from))) {
+      engine_.setGainDb(std::clamp(static_cast<float>(*db), Engine::minGainDb, Engine::maxGainDb));
+    }
+  }
+
   std::string name = text->substr(2, end - 2);
   const auto preset = name.empty() ? std::unexpected(std::string()) : presets_.load(name);
   if (preset) {
@@ -116,7 +130,10 @@ void Session::restore() {
 }
 
 void Session::store() {
-  std::string text = std::format("# {}\n{}", name_, capture(engine_).toText());
+  // Rounded, or it would come back as a tiny number when at zero.
+  const float volumeDb = std::round(engine_.gainDb() * 1000.0f) / 1000.0f + 0.0f;
+  std::string text =
+      std::format("# {}\nvolume {:.5g}\n\n{}", name_, volumeDb, capture(engine_).toText());
   if (text == storedText_) return;
   std::error_code error;
   std::filesystem::create_directories(presets_.folder(), error);

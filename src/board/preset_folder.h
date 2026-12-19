@@ -40,6 +40,17 @@ class PresetFolder {
   std::vector<std::string> names_;
 };
 
+// Presets whose names begin with the same word: "Rock rhythm" and "Rock lead" are Rock.
+struct PresetGroup {
+  std::string name;  // empty for those that are the only one with their first word
+  std::vector<std::string> presets;
+};
+
+// In the order of the names, with the single ones last.
+std::vector<PresetGroup> groupPresets(const std::vector<std::string>& names);
+// Whether every word of `search` is somewhere in the name, in upper or lower case.
+bool matchesSearch(std::string_view name, std::string_view search);
+
 // Never leaves half a file behind, even if the computer goes down meanwhile.
 bool writeFile(const std::filesystem::path& path, std::string_view text);
 std::expected<std::string, std::string> readFile(const std::filesystem::path& path);

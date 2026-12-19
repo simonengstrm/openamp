@@ -7,7 +7,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "Build configuration")
 endif()
 
-project(amp_playground VERSION 0.1.0 LANGUAGES C CXX)
+project(amp_playground VERSION 0.2.0 LANGUAGES C CXX)
 
 # GLFW, bundled with raylib, still asks for a CMake older than 4.x accepts.
 if(NOT CMAKE_POLICY_VERSION_MINIMUM)

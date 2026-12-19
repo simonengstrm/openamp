@@ -49,6 +49,7 @@ constexpr float maxInput = 4.0f;
 Engine::Engine() : chain_(makePedals()) {}
 
 void Engine::prepare(double sampleRate) {
+  shifter_.prepare(sampleRate);
   chain_.prepare(sampleRate);
   gain_.prepare(sampleRate);
   muteGain_.prepare(sampleRate);
@@ -70,7 +71,9 @@ void Engine::process(const float* in, float* out, std::size_t frames) noexcept {
     out[i] = x;
   }
 
+  // The tuner and the level check hear the strings as they are.
   recentInput_.write(out, frames);
+  shifter_.process(out, frames, retune_.load(std::memory_order_relaxed));
   chain_.process(out, frames);
 
   for (std::size_t i = 0; i < frames; i++) {

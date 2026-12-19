@@ -10,8 +10,8 @@
 
 namespace amp {
 
-// Everything that makes up a sound: which pedals, in what order, how they are set,
-// and the volume.
+// Everything that makes up a sound: which pedals, in what order and how they are set.
+// Not the volume, which stays the same from one preset to the next.
 struct Preset {
   struct PedalState {
     std::string type;
@@ -19,12 +19,10 @@ struct Preset {
     std::vector<std::pair<std::string, float>> knobs = {};  // by name, in their own unit
   };
 
-  float volumeDb = 0.0f;
   std::vector<PedalState> pedals = {};
 
   // The text that is saved, which is meant to be readable:
   //
-  //     volume -3
   //     pedal on builtin:Drive
   //       gain 30
   //

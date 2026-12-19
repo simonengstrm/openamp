@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "engine/engine.h"
@@ -506,6 +507,57 @@ std::vector<std::string> readExamples(const std::filesystem::path& folder) {
   return examples;
 }
 
+// How far a steady note goes up and down, in cents.
+std::pair<double, double> bend(const std::filesystem::path& folder, float speed, float cents,
+                               float drift) {
+  std::ifstream stream(folder / "vibrato.pedal", std::ios::binary);
+  const std::string source{std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>()};
+  auto pedal = load(source);
+  pedal->setKnob(0, speed);
+  pedal->setKnob(1, cents);
+  pedal->setKnob(2, drift);
+  through(*pedal, std::vector<float>(48000));  // until the knobs have arrived
+
+  constexpr double played = 1000.0;
+  std::vector<float> note(20 * 48000);
+  for (std::size_t i = 0; i < note.size(); i++) {
+    const double t = static_cast<double>(i) / sampleRate;
+    note[i] = static_cast<float>(0.5 * std::sin(2.0 * std::numbers::pi * played * t));
+  }
+  const auto output = through(*pedal, note);
+
+  // The time that 20 waves take, from where they cross zero on the way up.
+  std::vector<double> crossings;
+  for (std::size_t i = 9600; i < output.size(); i++) {
+    const float before = output[i - 1];
+    if (before < 0.0f && output[i] >= 0.0f) {
+      crossings.push_back(static_cast<double>(i) - output[i] / (output[i] - before));
+    }
+  }
+  double lowest = 0.0;
+  double highest = 0.0;
+  for (std::size_t i = 20; i < crossings.size(); i++) {
+    const double heard = 20.0 * sampleRate / (crossings[i] - crossings[i - 20]);
+    lowest = std::min(lowest, 1200.0 * std::log2(heard / played));
+    highest = std::max(highest, 1200.0 * std::log2(heard / played));
+  }
+  return {lowest, highest};
+}
+
+void vibratoBendsAsFarAsItSays(const std::filesystem::path& folder) {
+  for (const float speed : {0.3f, 3.0f, 6.0f}) {
+    for (const float cents : {10.0f, 25.0f, 100.0f}) {
+      const auto [down, up] = bend(folder, speed, cents, 0.0f);
+      // As much slower as faster is a little more in cents, so it goes further down.
+      if (std::abs(up - cents) > 0.08 * cents || std::abs(down + cents) > 0.08 * cents) {
+        fail(__LINE__, std::format("{} Hz, {} cents: {:.1f} to {:.1f}", speed, cents, down, up));
+      }
+    }
+  }
+  const auto [down, up] = bend(folder, 3.0f, 0.0f, 30.0f);
+  CHECK(up > 15.0 && up < 31.0 && down < -15.0 && down > -31.0);
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
@@ -536,6 +588,7 @@ int main(int argc, char* argv[]) {
   std::vector<std::string> examples;
   test("examples work", [&] { examples = readExamples(argv[1]); });
   CHECK(!examples.empty());
+  test("vibrato bends as far as it says", [&] { vibratoBendsAsFarAsItSays(argv[1]); });
   if (!examples.empty()) test("survives garbage", [&] { survivesGarbage(examples); });
 
   if (failures) {

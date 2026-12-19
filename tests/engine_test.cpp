@@ -10,6 +10,7 @@
 #include <numbers>
 #include <optional>
 #include <random>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -20,6 +21,7 @@
 #include "engine/latency_probe.h"
 #include "engine/pedals.h"
 #include "text/print.h"
+#include "tuner/pitch_detector.h"
 
 // Counts heap use, to prove that the audio path makes none.
 static std::size_t heapCalls = 0;
@@ -155,6 +157,7 @@ void blockSizeDoesNotMatter() {
     engine.prepare(sampleRate);
     engine.setMuted(false);
     engine.setGainDb(12.0f);
+    engine.setRetune(-2);
     for (std::size_t i = 0; i < engine.chain().size(); i++) engine.chain().at(i).setEnabled(true);
     outputs.push_back(run(engine, input, blockSize));
   }
@@ -176,6 +179,8 @@ void processingNeverTouchesTheHeap() {
   for (int i = 0; i < 1000; i++) {
     if (i == 500) engine.chain().move(0, 3);
     if (i == 700) engine.chain().at(0).setEnabled(false);
+    if (i == 300) engine.setRetune(-3);
+    if (i == 800) engine.setRetune(5);
     const std::size_t before = heapCalls;
     engine.process(input.data(), output.data(), input.size());
     probe.process(input.data(), output.data(), input.size());
@@ -383,6 +388,7 @@ void isFastEnough() {
   addAmp(engine);
   for (std::size_t i = 0; i < engine.chain().size(); i++) engine.chain().at(i).setEnabled(true);
   makeLive(engine);
+  engine.setRetune(-1);
   const auto input = sine(110.0, 0.5f, 480000);
   const auto begin = std::chrono::steady_clock::now();
   run(engine, input);
@@ -390,6 +396,106 @@ void isFastEnough() {
   const double load = elapsed.count() / (static_cast<double>(input.size()) / sampleRate);
   amp::println("  all pedals on: {:.2f}% of real time", 100.0 * load);
   CHECK(load < 0.25);
+}
+
+// ---------------------------------------------------------------------------
+// Retuning
+// ---------------------------------------------------------------------------
+
+// In cents from what it should be: what one string sounds like, retuned, from a
+// sixth of a second that ends `end` samples in.
+double centsOff(int semitones, double played, std::size_t end) {
+  amp::Engine engine;
+  makeLive(engine);
+  engine.setRetune(semitones);
+  const auto output = run(engine, sine(played, 0.5f, end));
+  amp::PitchDetector detector(sampleRate);
+  const auto heard =
+      detector.detect(std::span(output).last(detector.inputSize())).value_or(1.0);
+  return 1200.0 * std::log2(heard / played) - 100.0 * semitones;
+}
+
+void retuneMovesThePitch() {
+  for (const int semitones : {-1, -2, -5, -12, 1, 7, 12}) {
+    for (const double played : {82.41, 196.0, 329.63}) {
+      // At different places between the jumps.
+      for (const std::size_t end : {24000, 31111, 40000}) {
+        const double off = centsOff(semitones, played, end);
+        if (std::abs(off) >= 2.0) {
+          amp::println("    {:+} from {} Hz: {:.1f} cents off", semitones, played, off);
+        }
+        CHECK(std::abs(off) < 2.0);
+      }
+    }
+  }
+}
+
+// A steady note stays steady: the jumps are not heard as dips or clicks.
+void retuneJumpsSmoothly() {
+  for (const int semitones : {-1, -3, -7, -12, 2, 12}) {
+    for (const double played : {82.41, 146.83, 440.0}) {
+      amp::Engine engine;
+      makeLive(engine);
+      engine.setRetune(semitones);
+      const auto output = run(engine, sine(played, 0.5f, 72000));
+      // How loud, a whole number of waves at a time, and at least 20 ms.
+      const double wave = sampleRate / (played * std::exp2(semitones / 12.0));
+      const auto span = static_cast<std::size_t>(std::round(std::ceil(960.0 / wave) * wave));
+      float quietest = 1.0f;
+      float loudest = 0.0f;
+      for (std::size_t from = 24000; from + span <= output.size(); from += span / 4) {
+        double sum = 0.0;
+        for (std::size_t i = from; i < from + span; i++) sum += output[i] * output[i];
+        const auto rms = static_cast<float>(std::sqrt(sum / static_cast<double>(span)));
+        quietest = std::min(quietest, rms);
+        loudest = std::max(loudest, rms);
+      }
+      const float swing = amp::gainToDb(loudest / quietest);
+      if (swing >= 0.5f) amp::println("    {:+} from {} Hz: {:.2f} dB", semitones, played, swing);
+      CHECK(swing < 0.5f);
+    }
+  }
+}
+
+// What it costs: the time from a note to the first of it that comes out.
+void retuneAddsLittleDelay() {
+  for (const int semitones : {-1, -2, -5, -12, 2, 12}) {
+    double longest = 0.0;
+    // Notes that start at different places between the jumps.
+    for (std::size_t silence = 4800; silence < 9600; silence += 331) {
+      amp::Engine engine;
+      makeLive(engine);
+      engine.setRetune(semitones);
+      run(engine, sine(220.0, 0.5f, 48000));
+      std::vector<float> input(silence + 4800, 0.0f);
+      const auto note = sine(196.0, 0.5f, 4800);
+      std::copy(note.begin(), note.end(), input.begin() + static_cast<std::ptrdiff_t>(silence));
+      const auto output = run(engine, input);
+      // The first part of a sine is tiny: count from where it is well on its way.
+      const auto first = [](const std::vector<float>& samples, std::size_t from) {
+        for (std::size_t i = from; i < samples.size(); i++) {
+          if (std::abs(samples[i]) > 0.2f) return i;
+        }
+        return samples.size();
+      };
+      // Long enough after the note before for its echo to be gone.
+      const std::size_t lateBy = first(output, silence - 2400) - first(input, 0);
+      longest = std::max(longest, static_cast<double>(lateBy) / sampleRate);
+    }
+    amp::println("    {:+}: at most {:.1f} ms", semitones, 1000.0 * longest);
+    CHECK(longest < (std::abs(semitones) < 12 ? 0.025 : 0.040));
+  }
+}
+
+void retuneOffIsExactAgain() {
+  amp::Engine engine;
+  makeLive(engine);
+  engine.setRetune(-3);
+  run(engine, sine(196.0, 0.5f, 48000));
+  engine.setRetune(0);
+  run(engine, sine(196.0, 0.5f, 4800));
+  const auto input = sine(440.0, 0.8f, 4800);
+  CHECK(run(engine, input) == input);
 }
 
 // Plays the probe through a pretend cable with the given delay and gain.
@@ -454,6 +560,10 @@ int main() {
   test("moving a pedal does not click", movingDoesNotClick);
   test("survives abuse", survivesAbuse);
   test("is fast enough", isFastEnough);
+  test("retune moves the pitch", retuneMovesThePitch);
+  test("retune jumps smoothly", retuneJumpsSmoothly);
+  test("retune adds little delay", retuneAddsLittleDelay);
+  test("retune off is exact again", retuneOffIsExactAgain);
   test("probe finds the delay", probeFindsTheDelay);
   test("probe reports a missing cable", probeReportsAMissingCable);
 

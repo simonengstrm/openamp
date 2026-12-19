@@ -38,6 +38,8 @@ add_library(amp_engine STATIC
     engine/pedal_chain.h
     engine/pedals.cpp
     engine/pedals.h
+    engine/pitch_shifter.cpp
+    engine/pitch_shifter.h
     engine/recent_samples.h
     engine/smoothed_value.h
     engine/soft_clip.h

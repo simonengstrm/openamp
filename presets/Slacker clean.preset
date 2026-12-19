@@ -1,0 +1,34 @@
+pedal on builtin:Gate
+  threshold -62
+  release 300
+
+pedal on builtin:Amp
+  gain 2.5
+  bass 3.5
+  mid 6.5
+  treble 6.5
+  presence 4
+  master 4
+  level -10.5
+
+pedal on cabinet:2x12 open
+  low cut 90
+  high cut 9000
+  level 0
+
+pedal on script:vibrato
+  speed 3.5
+  cents 18
+  drift 5
+  mix 1
+
+pedal on script:echo
+  time 310
+  feedback 0.2
+  darkness 3000
+  mix 0.12
+
+pedal on script:reverb
+  intensity 4
+  tone 4000
+  mix 0.2

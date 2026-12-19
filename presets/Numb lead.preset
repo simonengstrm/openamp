@@ -1,0 +1,34 @@
+pedal on builtin:Gate
+  threshold -60
+  release 400
+
+pedal on script:fuzz
+  gain 44
+  bias 0.3
+  tone 4500
+  level -14
+
+pedal on builtin:Amp
+  gain 3
+  bass 3.5
+  mid 7
+  treble 6.5
+  presence 6.5
+  master 6
+  level -15.5
+
+pedal on cabinet:4x12 closed
+  low cut 100
+  high cut 11000
+  level 0
+
+pedal on script:echo
+  time 470
+  feedback 0.25
+  darkness 3500
+  mix 0.18
+
+pedal on script:reverb
+  intensity 5.5
+  tone 4500
+  mix 0.16

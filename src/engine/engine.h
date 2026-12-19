@@ -5,6 +5,7 @@
 #include "decibel.h"
 #include "limiter.h"
 #include "pedal_chain.h"
+#include "pitch_shifter.h"
 #include "recent_samples.h"
 #include "smoothed_value.h"
 
@@ -38,14 +39,21 @@ class Engine {
 
   PedalChain& chain() { return chain_; }
 
-  // Output volume, after the pedals.
+  // Output volume, after the pedals. It belongs to the app rather than to a board: the
+  // speakers and the room don't change with the preset.
+  static constexpr float minGainDb = -40.0f;
+  static constexpr float maxGainDb = 40.0f;
   void setGainDb(float db) { gainTarget_.store(dbToGain(db), std::memory_order_relaxed); }
 
   float gainDb() const { return gainToDb(gainTarget_.load(std::memory_order_relaxed)); }
 
+  // Semitones up or down, before the pedals. Like the volume, it belongs to the app.
+  void setRetune(int semitones) { retune_.store(semitones, std::memory_order_relaxed); }
+  int retune() const { return retune_.load(std::memory_order_relaxed); }
+
   Meters readMeters();
 
-  // What comes from the instrument, before the pedals.
+  // What comes from the instrument, before the pedals and before it is retuned.
   const RecentSamples& recentInput() const { return recentInput_; }
 
  private:
@@ -53,6 +61,7 @@ class Engine {
   // passing input straight through is a feedback loop.
   std::atomic<bool> muted_{true};
   std::atomic<float> gainTarget_{1.0f};
+  std::atomic<int> retune_{0};
 
   std::atomic<float> inputPeak_{0.0f};
   std::atomic<float> outputPeak_{0.0f};
@@ -63,6 +72,7 @@ class Engine {
   PedalChain chain_;
 
   // Audio thread only.
+  PitchShifter shifter_;
   SmoothedValue gain_{1.0f};
   SmoothedValue muteGain_{0.0f};
   Limiter limiter_;

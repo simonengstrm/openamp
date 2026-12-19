@@ -10,6 +10,7 @@ namespace amp {
 struct Settings {
   widgets::ControlStyle controls = widgets::ControlStyle::knobs;
   std::string tuning;  // by name; empty before the first choice
+  int retune = 0;      // semitones up or down
 };
 
 // The defaults for whatever isn't in the file, or if there is none.

@@ -28,6 +28,38 @@ std::string lowercase(std::string_view text) {
 
 }  // namespace
 
+std::vector<PresetGroup> groupPresets(const std::vector<std::string>& names) {
+  std::vector<PresetGroup> groups;
+  for (const std::string& name : names) {
+    const std::string word = name.substr(0, name.find(' '));
+    const auto group = std::ranges::find_if(
+        groups, [&](const PresetGroup& g) { return lowercase(g.name) == lowercase(word); });
+    if (group == groups.end()) {
+      groups.push_back({word, {name}});
+    } else {
+      group->presets.push_back(name);
+    }
+  }
+  PresetGroup single;
+  for (const PresetGroup& group : groups) {
+    if (group.presets.size() == 1) single.presets.push_back(group.presets.front());
+  }
+  std::erase_if(groups, [](const PresetGroup& group) { return group.presets.size() == 1; });
+  if (!single.presets.empty()) groups.push_back(std::move(single));
+  return groups;
+}
+
+bool matchesSearch(std::string_view name, std::string_view search) {
+  const std::string in = lowercase(name);
+  const std::string words = lowercase(search);
+  for (std::size_t from = 0; (from = words.find_first_not_of(' ', from)) != std::string::npos;) {
+    const std::size_t to = std::min(words.find(' ', from), words.size());
+    if (!in.contains(std::string_view(words).substr(from, to - from))) return false;
+    from = to;
+  }
+  return true;
+}
+
 bool writeFile(const std::filesystem::path& path, std::string_view text) {
   std::filesystem::path temporary = path;
   temporary += ".tmp";

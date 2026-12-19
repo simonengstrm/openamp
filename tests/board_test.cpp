@@ -108,6 +108,7 @@ void textComesBackTheSame(const std::filesystem::path& pedals) {
     CHECK(chain.size() == 0);
     CHECK(amp::apply(*preset, app.engine, app.library).empty());
     CHECK(app.board() == text);
+    CHECK(std::abs(app.engine.gainDb() + 3.7f) < 1e-3f);  // presets leave the volume alone
   }
   CHECK(chain.size() == 8 && chain.at(0).isEnabled() && !chain.at(1).isEnabled());
 }
@@ -116,14 +117,15 @@ void readsTextCarefully() {
   const auto preset = Preset::fromText(
       "\xEF\xBB\xBF# a note\r\nvolume -6\r\n\r\npedal on script:my own pedal\r\n  pedal 0.5\r\n"
       "  volume 2\r\npedal off builtin:Gate");
-  CHECK(preset && preset->volumeDb == -6.0f && preset->pedals.size() == 2);
+  CHECK(preset && preset->pedals.size() == 2);
   if (preset && preset->pedals.size() == 2) {
     CHECK(preset->pedals[0].type == "script:my own pedal" && preset->pedals[0].enabled);
     CHECK(preset->pedals[0].knobs.size() == 2 && preset->pedals[0].knobs[0].second == 0.5f);
     CHECK(!preset->pedals[1].enabled && preset->pedals[1].knobs.empty());
   }
   CHECK(Preset::fromText("")->pedals.empty());
-  CHECK(Preset::fromText("volume 900")->volumeDb <= 40.0f);
+  // Presets from before 0.2 have a volume, which is passed over.
+  CHECK(Preset::fromText("volume 900\n\npedal on builtin:Gate")->pedals.size() == 1);
   for (const std::string_view bad :
        {"volume", "volume loud", "volume nan", "volume inf", "gain 3", "pedal builtin:Gate",
         "pedal on builtin:Gate\n gain 1e99", "pedal on builtin:Gate\n gain 3 x", "\x01\x02 \xff"}) {
@@ -151,17 +153,17 @@ void foldersKeepPresets() {
   CHECK(presets.names().empty());  // the folder doesn't even exist
   CHECK(!presets.load("Lead"));
 
-  const Preset loud{.volumeDb = 6.0f};
-  CHECK(presets.save("Lead", loud) && presets.save("clean", {}) && presets.save("Söndag", {}));
+  const Preset lead{.pedals = {{"builtin:Drive", true}}};
+  CHECK(presets.save("Lead", lead) && presets.save("clean", {}) && presets.save("Söndag", {}));
   CHECK((presets.names() == std::vector<std::string>{"clean", "Lead", "Söndag"}));
-  CHECK(presets.load("Lead") && presets.load("Lead")->volumeDb == 6.0f);
+  CHECK(presets.load("Lead") && presets.load("Lead")->pedals.size() == 1);
   CHECK(PresetFolder(folder).names() == presets.names());
-  CHECK(!presets.save("../Lead", loud));
+  CHECK(!presets.save("../Lead", lead));
 
   CHECK(!presets.rename("Lead", "clean"));
   CHECK(!presets.rename("Lead", "a/b"));
   CHECK(presets.rename("Lead", "lead") && presets.rename("lead", "Solo"));
-  CHECK(!presets.contains("Lead") && presets.load("Solo")->volumeDb == 6.0f);
+  CHECK(!presets.contains("Lead") && presets.load("Solo")->pedals.size() == 1);
   CHECK(presets.remove("Solo") && !presets.contains("Solo") && !presets.remove("Solo"));
 
   std::ofstream(folder / "Broken.preset") << "hello there";
@@ -174,6 +176,25 @@ void foldersKeepPresets() {
   }
 }
 
+void presetsAreGrouped() {
+  // As PresetFolder sorts them.
+  const std::vector<std::string> names = {"Blues lead", "Crunch",      "Pop-punk clean",
+                                          "Rock lead",  "rock rhythm", "Slow wah"};
+  const auto groups = amp::groupPresets(names);
+  CHECK(groups.size() == 2);
+  CHECK(groups[0].name == "Rock");
+  CHECK((groups[0].presets == std::vector<std::string>{"Rock lead", "rock rhythm"}));
+  CHECK(groups[1].name.empty());
+  CHECK((groups[1].presets ==
+         std::vector<std::string>{"Blues lead", "Crunch", "Pop-punk clean", "Slow wah"}));
+  CHECK(amp::groupPresets({}).empty());
+
+  CHECK(amp::matchesSearch("Pop-punk rhythm", "PUNK"));
+  CHECK(amp::matchesSearch("Rock lead", " lead  ro"));
+  CHECK(!amp::matchesSearch("Rock lead", "rock rhythm"));
+  CHECK(amp::matchesSearch("Rock lead", "  "));
+}
+
 void nothingUnsavedIsLost(const std::filesystem::path& pedals) {
   App app(pedals, emptyFolder("session"));
   amp::Session& session = app.session;
@@ -183,6 +204,9 @@ void nothingUnsavedIsLost(const std::filesystem::path& pedals) {
   chain.at(1).setEnabled(true);
   CHECK(session.isChanged());
   CHECK(session.save("Crunch") && session.name() == "Crunch" && !session.isChanged());
+  // The volume is the app's, and stays when the preset changes.
+  app.engine.setGainDb(-5.0f);
+  CHECK(!session.isChanged());
   const std::string crunch = app.board();
 
   session.clear();
@@ -195,6 +219,7 @@ void nothingUnsavedIsLost(const std::filesystem::path& pedals) {
   const std::string changed = app.board();
   session.open("Crunch");
   CHECK(app.board() == crunch && session.name() == "Crunch" && !session.isChanged());
+  CHECK(std::abs(app.engine.gainDb() + 5.0f) < 1e-3f);
   CHECK(session.canGoBack() && session.previousName() == "Fuzz");
   session.goBack();
   CHECK(app.board() == changed && session.name() == "Fuzz" && session.isChanged());
@@ -239,12 +264,14 @@ void theBoardSurvivesARestart(const std::filesystem::path& pedals) {
     app.engine.chain().move(0, 3);
     app.engine.chain().insert(2, app.library.create("script:echo"));
     board = app.board();
+    app.engine.setGainDb(-12.414f);
     app.session.store();
   }
   {
     App app(pedals, folder);
     app.session.restore();
     CHECK(app.board() == board && app.session.name() == "Söndag" && app.session.isChanged());
+    CHECK(std::abs(app.engine.gainDb() + 12.414f) < 1e-3f);
     CHECK(app.engine.isMuted());
     app.session.open("Söndag");
     app.session.store();
@@ -413,6 +440,7 @@ int main(int argc, char* argv[]) {
   test("reads text carefully", readsTextCarefully);
   test("names are checked", namesAreChecked);
   test("folders keep presets", foldersKeepPresets);
+  test("presets are grouped", presetsAreGrouped);
   test("nothing unsaved is lost", [&] { nothingUnsavedIsLost(pedals); });
   test("missing pedals are named", [&] { missingPedalsAreNamed(pedals); });
   test("the board survives a restart", [&] { theBoardSurvivesARestart(pedals); });

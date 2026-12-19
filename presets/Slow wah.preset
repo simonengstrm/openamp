@@ -1,5 +1,3 @@
-volume 0
-
 pedal on script:auto_wah
   sensitivity 20
   lowest 350

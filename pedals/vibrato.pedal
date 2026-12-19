@@ -1,0 +1,28 @@
+# The pitch wobbles, like a record with the hole in the wrong place. A chorus is this
+# together with the dry sound, so with `mix` below 1 that is what it becomes.
+
+speed = knob(0.3, 10, default=3, unit="Hz", log=True)
+cents = knob(0, 100, default=25)    # how far up and down; 100 is the next fret
+drift = knob(0, 30, default=5)      # on top of that, wanders about like a worn tape
+mix   = knob(0, 1, default=1)
+
+tape = delay_line(max_ms=90)
+
+# Reading a recording from further and further back plays it slower, so lower, and
+# catching up again plays it faster. This is how far to go, in ms, to move the pitch
+# by `amount` cents: a slow wave has more time, so it has to go further.
+def distance(amount, frequency):
+    return (2 ** (amount / 1200) - 1) * 1000 / (2 * pi * frequency)
+
+# From 0 to twice the distance, as there is nothing to read ahead of the input.
+def wave(amount, frequency):
+    return distance(amount, frequency) * (1 + sine(frequency))
+
+def process(x):
+    tape.write(x)
+
+    # Three slow waves that never line up the same way sound like chance.
+    wander = wave(drift / 3, 0.37) + wave(drift / 3, 0.61) + wave(drift / 3, 0.97)
+    wobbly = tape.read(0.1 + wave(cents, speed) + wander)
+
+    return x * (1 - mix) + wobbly * mix

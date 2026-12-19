@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 #include <string_view>
+#include <vector>
 
 #include "imgui.h"
 #include "theme.h"
@@ -48,6 +49,8 @@ void PresetPanel::draw(float width, float height) {
   ImGui::SetItemTooltip("Start over with an empty board");
   ImGui::PopStyleVar();
 
+  drawSearch();
+
   // Whatever goes below the list has to be measured first.
   const float wrap = ImGui::GetContentRegionAvail().x;
   const std::string back = !session_.canGoBack() ? ""
@@ -81,20 +84,99 @@ void PresetPanel::drawList(float height) {
     ImGui::PopTextWrapPos();
   }
 
-  const std::string* chosen = nullptr;
+  chosen_.clear();
+  if (search_.front() != '\0') {
+    drawMatches();
+  } else {
+    drawGroups();
+  }
+  ImGui::EndChild();
+  // Not before the list is done, which may change with it.
+  if (!chosen_.empty()) session_.open(chosen_);
+}
+
+void PresetPanel::drawSearch() {
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, {8, 5});
+  const bool isEmpty = search_.front() == '\0';
+  const float clearWidth = isEmpty ? 0.0f : ImGui::GetFrameHeight() + 6.0f;
+  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clearWidth);
+  searchEntered_ = ImGui::InputTextWithHint(
+      "##search", "Search, such as lead", search_.data(), search_.size(),
+      ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll);
+  if (!isEmpty) {
+    ImGui::SameLine(0, 6);
+    if (ImGui::Button("x##clear search", {ImGui::GetFrameHeight(), 0})) search_.fill('\0');
+    ImGui::SetItemTooltip("Show all presets");
+  }
+  ImGui::PopStyleVar();
+}
+
+void PresetPanel::drawMatches() {
+  bool isFirst = true;
   for (const std::string& name : presets_.names()) {
-    const bool current = name == session_.name();
-    const std::string label = std::format(" {}###{}", name, name);
-    if (ImGui::Selectable(label.c_str(), current)) chosen = &name;
-    ImGui::SetItemTooltip("Right-click to rename or delete");
-    if (ImGui::BeginPopupContextItem()) {
-      if (ImGui::MenuItem("Rename")) open(Dialog::rename, name);
-      if (ImGui::MenuItem("Delete")) open(Dialog::remove, name);
-      ImGui::EndPopup();
+    if (!matchesSearch(name, search_.data())) continue;
+    if (isFirst && searchEntered_) chosen_ = name;
+    isFirst = false;
+    drawPreset(name);
+  }
+  if (isFirst) ImGui::TextDisabled("No preset is called that.");
+}
+
+void PresetPanel::drawGroups() {
+  const std::vector<PresetGroup> groups = groupPresets(presets_.names());
+  // A preset that was just opened or saved shows up in the list.
+  const bool isNew = shown_ != session_.name();
+  if (isNew) {
+    shown_ = session_.name();
+    for (const PresetGroup& group : groups) {
+      if (std::ranges::count(group.presets, shown_) == 0) continue;
+      openGroup_ = group.name;
+      isGroupOpen_ = true;
     }
   }
-  if (chosen) session_.open(*chosen);
-  ImGui::EndChild();
+
+  for (const PresetGroup& group : groups) {
+    // Nothing to fold up if no two names begin alike.
+    const bool isOnly = groups.size() == 1 && group.name.empty();
+    if (!isOnly) {
+      const bool isOpen = isGroupOpen_ && openGroup_ == group.name;
+      const bool hasCurrent = std::ranges::count(group.presets, session_.name()) > 0;
+      ImGui::SetNextItemOpen(isOpen);
+      ImGui::PushStyleColor(ImGuiCol_Text, hasCurrent ? theme::accent : theme::text);
+      const std::string label =
+          std::format("{}###group {}", group.name.empty() ? "Others" : group.name, group.name);
+      ImGui::TreeNodeEx(label.c_str(), ImGuiTreeNodeFlags_SpanAvailWidth |
+                                           ImGuiTreeNodeFlags_NoTreePushOnOpen |
+                                           ImGuiTreeNodeFlags_NoAutoOpenOnLog);
+      ImGui::PopStyleColor();
+      if (ImGui::IsItemToggledOpen()) {
+        isGroupOpen_ = !isOpen;
+        openGroup_ = group.name;
+      }
+      const ImVec2 corner = ImGui::GetItemRectMin();
+      theme::drawText({ImGui::GetItemRectMax().x - 8.0f, corner.y + 1.0f},
+                      std::to_string(group.presets.size()),
+                      {.size = 16.0f, .color = theme::dimText}, theme::Align::right);
+      if (!isOpen) continue;
+      ImGui::Indent(18.0f);
+    }
+    for (const std::string& name : group.presets) {
+      drawPreset(name);
+      if (isNew && name == shown_) ImGui::SetScrollHereY();
+    }
+    if (!isOnly) ImGui::Unindent(18.0f);
+  }
+}
+
+void PresetPanel::drawPreset(const std::string& name) {
+  const std::string label = std::format(" {}###{}", name, name);
+  if (ImGui::Selectable(label.c_str(), name == session_.name())) chosen_ = name;
+  ImGui::SetItemTooltip("Right-click to rename or delete");
+  if (ImGui::BeginPopupContextItem()) {
+    if (ImGui::MenuItem("Rename")) open(Dialog::rename, name);
+    if (ImGui::MenuItem("Delete")) open(Dialog::remove, name);
+    ImGui::EndPopup();
+  }
 }
 
 void PresetPanel::open(Dialog dialog, const std::string& name) {

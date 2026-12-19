@@ -86,6 +86,11 @@ constexpr std::array known = {
           Stage::modulation,
           {"Makes the volume go up and down.",
            "After the amp and cabinet. In front of a distorted amp, most of the effect is lost."}},
+    Known{"script:vibrato",
+          Stage::modulation,
+          {"Makes the pitch wobble, like a worn tape.",
+           "After the amp and cabinet, before echo and reverb. In front of a clean amp it sounds "
+           "much the same."}},
     Known{"builtin:Delay",
           Stage::echo,
           {"Repeats what you play.",

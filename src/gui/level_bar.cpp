@@ -115,8 +115,11 @@ void LevelBar::Meter::draw(const char* label, float width, float height) const {
 }
 
 void LevelBar::drawVolume(float width) {
-  static const KnobSpec spec{
-      .name = "Volume", .min = -40.0f, .max = 40.0f, .initial = 0.0f, .unit = "dB"};
+  static const KnobSpec spec{.name = "Volume",
+                             .min = Engine::minGainDb,
+                             .max = Engine::maxGainDb,
+                             .initial = 0.0f,
+                             .unit = "dB"};
   float gainDb = engine_.gainDb();
   if (widgets::control(widgets::ControlStyle::sliders, spec, gainDb, {width, 44.0f},
                        {theme::text, theme::accent})) {
