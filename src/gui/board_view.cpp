@@ -164,7 +164,7 @@ void BoardView::drawHint() const {
   const ImVec2 from = ImGui::GetWindowPos();
   const ImVec2 size = ImGui::GetWindowSize();
   const ImVec2 center{from.x + 0.5f * size.x, from.y + 0.45f * size.y};
-  theme::drawText({center.x, center.y - 30.0f}, "AN EMPTY BOARD",
+  theme::drawText({center.x, center.y - 30.0f}, "AN EMPTY BOARD PWND",
                   {.font = theme::fonts().display, .size = 28.0f}, theme::Align::center);
   theme::drawText({center.x, center.y + 8.0f}, "Drag a pedal here from the library",
                   {.size = 18.0f, .color = theme::dimText}, theme::Align::center);
